@@ -1,0 +1,109 @@
+# Configuration Examples
+
+This directory contains sample configuration files for different project types and use cases.
+
+## Usage
+
+```bash
+# Use a specific configuration file
+python llm_export.py --config config-examples/python-project.json src/
+
+# Test configuration without exporting
+python llm_export.py --config config-examples/minimal.json --list-presets
+```
+
+## Available Configurations
+
+### `python-project.json`
+Optimized for Python projects with common Python-specific ignore patterns and file extensions.
+
+**Features:**
+- Includes `.py`, `.pyi`, `.pyx` files
+- Ignores Python build artifacts (`__pycache__`, `.pytest_cache`, etc.)
+- 2MB file size limit
+- Includes documentation files
+
+**Best for:** Python packages, Django/Flask apps, data science projects
+
+### `javascript-project.json`
+Configured for modern JavaScript/TypeScript projects including React, Vue, Angular.
+
+**Features:**
+- Supports JS/TS/JSX/TSX and web files
+- Ignores `node_modules`, build directories
+- 3MB file size limit
+- Includes CSS/SCSS files
+
+**Best for:** Frontend projects, Node.js applications, full-stack web apps
+
+### `minimal.json`
+Lightweight configuration for documentation or small projects.
+
+**Features:**
+- Only markdown and text files
+- Very small file limit (1MB)
+- No file stats or timestamps
+- Minimal logging
+
+**Best for:** Documentation-only repos, README generation, small utilities
+
+### `large-codebase.json`
+Aggressive filtering for large, multi-language codebases.
+
+**Features:**
+- Multiple programming languages
+- Small file size limit (0.5MB)
+- Limited depth traversal
+- Verbose logging for debugging
+- Extensive ignore patterns
+
+**Best for:** Enterprise codebases, polyglot projects, large monorepos
+
+### `godot-project.json`
+Tailored for Godot game engine projects with GDScript and C# support.
+
+**Features:**
+- Includes `.gd`, `.cs`, `.tres`, `.tscn` files
+- Ignores Godot-specific build artifacts (`.godot`, `.import`, etc.)
+- 5MB file size limit for larger asset files
+- Includes project configuration files
+
+**Best for:** Godot 3.x/4.x game projects, indie game development
+
+### `phoenix-example.json`
+Comprehensive configuration for Elixir Phoenix web applications with frontend assets.
+
+**Features:**
+- Includes Elixir files (`.ex`, `.exs`, `.heex`, `.eex`)
+- Supports JavaScript/TypeScript and CSS assets
+- Ignores Phoenix build artifacts (`_build`, `deps`, asset compilation outputs)
+- 3MB file size limit
+- Includes config and documentation files
+
+**Best for:** Phoenix web applications, full-stack Elixir projects, LiveView applications
+
+### `tauri-svelte-project.json`
+Optimized for Tauri desktop applications with Svelte frontend and Rust backend.
+
+**Features:**
+- Includes Rust files (`.rs`) and Cargo configuration (`.toml`)
+- Supports Svelte (`.svelte`), TypeScript/JavaScript, and web assets
+- Ignores Rust build artifacts (`target/`), Node.js dependencies, and Tauri-specific build outputs
+- 5MB file size limit for larger desktop app files
+- Excludes binary outputs and platform-specific build artifacts
+
+**Best for:** Tauri desktop applications, cross-platform desktop apps, hybrid web-native applications
+
+## Customization
+
+Copy any example and modify for your needs:
+
+```bash
+# Copy and customize
+cp config-examples/python-project.json .llm-export-config.json
+
+# Edit the file
+notepad .llm-export-config.json
+```
+
+For detailed configuration options, environment variables, preset chaining, and priority order, see the main [README.md](../README.md).

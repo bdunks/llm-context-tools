@@ -1,0 +1,37 @@
+{
+  "file_extensions": [
+    ".gd",
+    ".cs",
+    ".tres",
+    ".tscn",
+    ".godot",
+    ".cfg",
+    ".md",
+    ".txt"
+  ],
+  "ignore_patterns": [
+    ".godot",
+    ".import",
+    ".tmp",
+    "addons",
+    "builds",
+    "export_presets.cfg",
+    ".mono",
+    "reports",
+    "bin",
+    "obj",
+    ".vs",
+    "*.tmp",
+    "*.log",
+    ".DS_Store",
+    "Thumbs.db",
+    "desktop.ini"
+  ],
+  "max_file_size_mb": 5.0,
+  "include_hidden": false,
+  "max_depth": null,
+  "context": "You are an expert Godot game developer with extensive knowledge of GDScript, C# in Godot, scene architecture, node systems, signals, and Godot-specific design patterns. Your task is to conduct a comprehensive code review of the following Godot project. Focus on game performance optimization, proper scene organization, efficient resource management, adherence to Godot best practices, and maintainable game architecture.",
+  "request": "Based on the Godot project code provided above, perform the following actions:\n\n1. Review GDScript and C# code for adherence to Godot coding conventions, proper use of signals, node communication patterns, and efficient scene management.\n2. Identify performance issues such as inefficient physics calculations, excessive draw calls, memory leaks, improper use of _process vs _physics_process, and suggest optimizations.\n3. Analyze scene structure and node hierarchy for best practices, proper separation of concerns, and scalable architecture patterns.\n4. Check for common Godot-specific issues like improper resource loading, missing null checks for nodes, inefficient collision detection, and suboptimal animation usage.\n5. Review game logic organization, state management, input handling, and audio/visual resource optimization.\n6. Present your findings in a comprehensive markdown format that can guide game development improvements and performance optimizations.",
+  "verbose": false,
+  "log_level": "INFO"
+}

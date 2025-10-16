@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""
+Code file export tool with improved configuration and extensibility.
+
+This tool exports source code files to a single Markdown document,
+optimized for Large Language Model consumption.
+"""
+
+from pathlib import Path
+from typing import List
+import logging
+
+from utils import (
+    find_files_by_extensions, safe_read_file, get_language_from_extension,
+    create_markdown_header, format_file_size
+)
+from config import ExportConfig
+
+
+
+def create_markdown_from_paths(
+    paths: List[Path], 
+    config: ExportConfig
+) -> str:
+    """
+    Generate a single Markdown string from a list of file/directory paths.
+    
+    Args:
+        paths: List of paths to process
+        config: Export configuration
+        
+    Returns:
+        Generated markdown content
+    """
+    markdown_parts = []
+    
+    logging.info(f"Searching for files with extensions {config.file_extensions} in: {paths}")
+
+    # Find all matching files
+    all_files_generator = find_files_by_extensions(
+        paths, 
+        config.file_extensions, 
+        config.ignore_patterns,
+        config.include_hidden
+    )
+
+    processed_files = []
+    max_size_bytes = config.max_file_size_mb * 1024 * 1024
+    
+    # Process files with size filtering
+    for file_path in all_files_generator:
+        try:
+            if file_path.stat().st_size <= max_size_bytes:
+                processed_files.append(file_path)
+            else:
+                logging.warning(
+                    f"Skipping large file: {file_path} "
+                    f"({format_file_size(file_path.stat().st_size)})"
+                )
+        except OSError as e:
+            logging.warning(f"Could not check size of {file_path}: {e}")
+    
+    if not processed_files:
+        logging.warning("No files found or all were filtered out.")
+        return ""
+
+    logging.info(f"Processing {len(processed_files)} files.")
+
+    # Add header with timestamp
+    title = "Code Export"
+    description = f"Exported {len(processed_files)} files for LLM analysis."
+    markdown_parts.append(create_markdown_header(title, description))
+
+    for file_path in processed_files:
+        content = safe_read_file(file_path)
+        if content is None:
+            continue
+        
+        # Determine language for syntax highlighting
+        lang = get_language_from_extension(file_path)
+        
+        # Add file header
+        file_header = f"## File: `{file_path}`"
+        
+        markdown_parts.append(f"{file_header}\n")
+        
+        # Add content in code block
+        markdown_parts.append(f"```{lang}\n")
+        markdown_parts.append(content)
+        markdown_parts.append("\n```\n")
+
+    return "\n".join(markdown_parts)
+
+

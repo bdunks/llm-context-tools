@@ -1,0 +1,22 @@
+{
+  "file_extensions": [
+    ".py",
+    ".md",
+    ".json"
+  ],
+  "ignore_patterns": [
+    "__pycache__",
+    "output/*",
+    "config-examples/README.md",
+    "config-examples/minimal.json",
+    "config-examples/javascript-project.json",
+    "config-examples/godot-project.json",
+    "config-examples/phoenix-example.json",
+    "REFACTORING_PROCESS.md"
+  ],
+  "max_file_size_mb": 5.0,
+  "include_hidden": false,
+  "max_depth": null,
+  "verbose": false,
+  "log_level": "INFO"
+}

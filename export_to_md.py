@@ -22,21 +22,23 @@ from config import ExportConfig
 
 
 def create_markdown_from_paths(
-    paths: List[Path], 
-    config: ExportConfig
+    paths: List[Path],
+    config: ExportConfig,
+    include_header: bool = True
 ) -> str:
     """
     Generate a single Markdown string from a list of file/directory paths.
-    
+
     Args:
         paths: List of paths to process
         config: Export configuration
-        
+        include_header: Whether to include the "Code Export" header (default True)
+
     Returns:
         Generated markdown content
     """
     markdown_parts = []
-    
+
     logger.info(f"Searching for files with extensions {config.file_extensions} in: {paths}")
 
     # Find all matching files
@@ -69,10 +71,11 @@ def create_markdown_from_paths(
 
     logger.info(f"Processing {len(processed_files)} files.")
 
-    # Add header with timestamp
-    title = "Code Export"
-    description = f"Exported {len(processed_files)} files for LLM analysis."
-    markdown_parts.append(create_markdown_header(title, description))
+    # Add header with timestamp (optional)
+    if include_header:
+        title = "Code Export"
+        description = f"Exported {len(processed_files)} files for LLM analysis."
+        markdown_parts.append(create_markdown_header(title, description))
 
     for file_path in processed_files:
         content = safe_read_file(file_path)

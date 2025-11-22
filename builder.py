@@ -94,50 +94,57 @@ def export_structure_and_code(
     dir_paths = [p for p in paths if p.is_dir()]
     file_paths = [p for p in paths if p.is_file()]
 
-    # Process directories
+    # Pre-compute relative paths for directories
+    dir_rel_paths = []
     for path in dir_paths:
-        content_parts.append(f"## Path: `{path}`\n\n")
+        try:
+            rel_path = path.resolve().relative_to(Path.cwd())
+        except ValueError:
+            rel_path = path
+        dir_rel_paths.append((path, rel_path))
 
-        # Add directory structure if requested
-        if include_structure:
-            content_parts.append("### Directory Structure\n\n")
-            content_parts.append(f"- `{path.name}/`\n")
-
+    # FIRST: Output all directory structures as a map at the top
+    if include_structure and dir_paths:
+        content_parts.append("## Directory Structure\n\n")
+        for path, rel_path in dir_rel_paths:
+            content_parts.append(f"### Path: `{rel_path}`\n\n")
+            content_parts.append(f"- `{rel_path}/`\n")
             tree_lines = list(generate_tree(path, config, prefix="    "))
             content_parts.append("\n".join(tree_lines))
-            content_parts.append("\n")
+            content_parts.append("\n\n")
 
-        # Add code files if requested
-        if include_code:
-            content_parts.append("### Code Files\n\n")
-            code_content = create_markdown_from_paths([path], config)
+    # Include individual file listing in the structure section
+    if include_structure and file_paths:
+        content_parts.append("### Individual Files\n\n")
+        relative_paths = get_relative_paths(file_paths)
+        for rel_path in relative_paths:
+            content_parts.append(f"- `{rel_path}`\n")
+        content_parts.append("\n")
+
+    # SECOND: Output all code files
+    if include_code:
+        content_parts.append("## Code Files\n\n")
+
+        has_code = False
+        # Code from directories
+        for path, rel_path in dir_rel_paths:
+            code_content = create_markdown_from_paths([path], config, include_header=False)
             if code_content:
+                has_code = True
                 content_parts.append(code_content)
-            else:
-                content_parts.append("*No matching code files found.*\n")
-            content_parts.append("\n")
+                content_parts.append("\n")
 
-    # Process individual files
-    if file_paths:
-        content_parts.append("## Individual Files\n\n")
-
-        # Add file listing if structure is requested
-        if include_structure:
-            content_parts.append("### Files Included\n\n")
-            relative_paths = get_relative_paths(file_paths)
-            for rel_path in relative_paths:
-                content_parts.append(f"- `{rel_path}`\n")
-            content_parts.append("\n")
-
-        # Add code files if requested
-        if include_code:
-            content_parts.append("### Code Files\n\n")
-            code_content = create_markdown_from_paths(file_paths, config)
+        # Code from individual files
+        if file_paths:
+            code_content = create_markdown_from_paths(file_paths, config, include_header=False)
             if code_content:
+                has_code = True
                 content_parts.append(code_content)
-            else:
-                content_parts.append("*No matching code files found.*\n")
-            content_parts.append("\n")
+                content_parts.append("\n")
+
+        # If no code was found at all
+        if not has_code:
+            content_parts.append("*No matching code files found.*\n")
 
     # Add custom request section if provided
     if config.request:

@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import List
 import logging
 
+# Module-level logger - does not configure root logger
+logger = logging.getLogger("llm_export")
+
 from utils import (
     find_files_by_extensions, safe_read_file, get_language_from_extension,
     create_markdown_header, format_file_size
@@ -34,7 +37,7 @@ def create_markdown_from_paths(
     """
     markdown_parts = []
     
-    logging.info(f"Searching for files with extensions {config.file_extensions} in: {paths}")
+    logger.info(f"Searching for files with extensions {config.file_extensions} in: {paths}")
 
     # Find all matching files
     all_files_generator = find_files_by_extensions(
@@ -53,18 +56,18 @@ def create_markdown_from_paths(
             if file_path.stat().st_size <= max_size_bytes:
                 processed_files.append(file_path)
             else:
-                logging.warning(
+                logger.warning(
                     f"Skipping large file: {file_path} "
                     f"({format_file_size(file_path.stat().st_size)})"
                 )
         except OSError as e:
-            logging.warning(f"Could not check size of {file_path}: {e}")
+            logger.warning(f"Could not check size of {file_path}: {e}")
     
     if not processed_files:
-        logging.warning("No files found or all were filtered out.")
+        logger.warning("No files found or all were filtered out.")
         return ""
 
-    logging.info(f"Processing {len(processed_files)} files.")
+    logger.info(f"Processing {len(processed_files)} files.")
 
     # Add header with timestamp
     title = "Code Export"

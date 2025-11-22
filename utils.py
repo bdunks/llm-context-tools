@@ -11,6 +11,9 @@ from pathlib import Path
 from typing import List, Set, Optional, Generator, TextIO, Union
 import logging
 
+# Module-level logger - does not configure root logger
+logger = logging.getLogger("llm_export")
+
 
 class ContextExportError(Exception):
     """Custom exception for context export operations."""
@@ -18,13 +21,20 @@ class ContextExportError(Exception):
 
 
 def setup_logging(verbose: bool = False) -> None:
-    """Configure logging for the application."""
+    """
+    Configure logging for the CLI application.
+
+    This should only be called from the CLI entry point, not when
+    importing as a library.
+    """
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
         level=level,
         format='%(levelname)s: %(message)s',
         stream=sys.stderr
     )
+    # Also set level on our module logger
+    logger.setLevel(level)
 
 
 def validate_paths(paths: List[str]) -> List[Path]:
@@ -163,7 +173,7 @@ def walk_project(
                     base_path
                 )
         except (PermissionError, OSError) as e:
-            logging.warning(f"Could not access {path}: {e}")
+            logger.warning(f"Could not access {path}: {e}")
 
 
 def find_files_by_extensions(
@@ -212,7 +222,7 @@ def safe_read_file(file_path: Path) -> Optional[str]:
     try:
         return file_path.read_text(encoding='utf-8')
     except (IOError, OSError, UnicodeDecodeError) as e:
-        logging.error(f"Error reading file {file_path}: {e}")
+        logger.error(f"Error reading file {file_path}: {e}")
         return None
 
 
@@ -233,13 +243,13 @@ def safe_write_output(
     try:
         if output_path:
             output_path.write_text(content, encoding='utf-8')
-            logging.info(f"Successfully wrote output to: {output_path}")
+            logger.info(f"Successfully wrote output to: {output_path}")
             return True
         else:
             print(content)
             return True
     except (IOError, OSError) as e:
-        logging.error(f"Error writing output: {e}")
+        logger.error(f"Error writing output: {e}")
         return False
 
 

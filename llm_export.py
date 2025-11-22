@@ -1,94 +1,25 @@
 #!/usr/bin/env python3
 """
-LLM Context Export Tool
+LLM Context Export Tool - CLI Entry Point
 
 Export directory structures and/or code files to markdown format optimized
 for Large Language Model consumption with advanced configuration management.
+
+This module provides the command-line interface. For programmatic use,
+import from the builder module instead.
 """
 
 import sys
 import argparse
 from pathlib import Path
-from typing import List, Optional
 import logging
-from io import StringIO
 
-from utils import (
-    ContextExportError, setup_logging, safe_write_output, 
-    create_markdown_header
-)
+# Module-level logger - does not configure root logger
+logger = logging.getLogger("llm_export")
+
+from utils import ContextExportError, setup_logging, safe_write_output
 from config import ConfigManager, ExportConfig, PRESET_CONFIGS, merge_presets, parse_preset_chain
-
-# Import functionality from individual tools
-from export_file_structure import generate_tree
-from export_to_md import create_markdown_from_paths
-
-
-def export_structure_and_code(
-    paths: List[Path], 
-    config: ExportConfig,
-    include_structure: bool = True,
-    include_code: bool = True
-) -> str:
-    """
-    Export both directory structure and code files in a unified format.
-    
-    Args:
-        paths: List of paths to process
-        config: Export configuration
-        include_structure: Whether to include directory structure
-        include_code: Whether to include code files
-        
-    Returns:
-        Generated markdown content
-    """
-    content_parts = []
-    
-    # Add main header with timestamp and custom context if provided
-    title = "Context"
-    if config.context:
-        description = config.context
-    else:
-        description = f"Review this export of project's directory structure and code files.  It may only be a partial export of relevant elements.  After the context, I will provide requests."
-    content_parts.append(create_markdown_header(title, description))
-    
-    # Process each path
-    for path in paths:
-        if path.is_dir():
-            content_parts.append(f"## Path: `{path}`\n\n")
-            
-            # Add directory structure if requested
-            if include_structure:
-                content_parts.append("### Directory Structure\n\n")
-                content_parts.append(f"- `{path.name}/`\n")
-                
-                tree_output = StringIO()
-                generate_tree(path, tree_output, config, prefix="    ")
-                content_parts.append(tree_output.getvalue())
-                content_parts.append("\n")
-            
-            # Add code files if requested
-            if include_code:
-                content_parts.append("### Code Files\n\n")
-                code_content = create_markdown_from_paths([path], config)
-                if code_content:
-                    content_parts.append(code_content)
-                else:
-                    content_parts.append("*No matching code files found.*\n")
-                content_parts.append("\n")
-        
-        else:
-            # Single file
-            if include_code:
-                code_content = create_markdown_from_paths([path], config)
-                if code_content:
-                    content_parts.append(code_content)
-    
-    # Add custom request section if provided
-    if config.request:
-        content_parts.append(f"\n# Request\n\n{config.request}\n")
-    
-    return "".join(content_parts)
+from builder import export_structure_and_code
 
 
 def get_final_config(args: argparse.Namespace) -> ExportConfig:
@@ -120,10 +51,10 @@ def get_final_config(args: argparse.Namespace) -> ExportConfig:
         
         if len(preset_names) == 1:
             config = PRESET_CONFIGS[preset_names[0]]
-            logging.info(f"Using preset configuration: {preset_names[0]}")
+            logger.info(f"Using preset configuration: {preset_names[0]}")
         else:
             config = merge_presets(*preset_names)
-            logging.info(f"Using merged preset configurations: {' + '.join(preset_names)}")
+            logger.info(f"Using merged preset configurations: {' + '.join(preset_names)}")
     else:
         # 2. Load from file or environment
         config_file = Path(args.config) if args.config else None
@@ -151,7 +82,7 @@ def get_final_config(args: argparse.Namespace) -> ExportConfig:
     # 4. Save config if requested
     if args.save_config:
         config_manager.save_config(Path(args.save_config), config)
-        logging.info(f"Configuration saved to: {args.save_config}")
+        logger.info(f"Configuration saved to: {args.save_config}")
     
     return config
 
@@ -282,7 +213,7 @@ def main() -> None:
     try:
         config = get_final_config(args)
     except ContextExportError as e:
-        logging.error(f"Configuration error: {e}")
+        logger.error(f"Configuration error: {e}")
         sys.exit(1)
     
     # Validate paths
@@ -291,11 +222,11 @@ def main() -> None:
         for path_str in args.paths:
             path = Path(path_str)
             if not path.exists():
-                logging.error(f"Path does not exist: {path}")
+                logger.error(f"Path does not exist: {path}")
                 sys.exit(1)
             validated_paths.append(path)
     except Exception as e:
-        logging.error(f"Path validation error: {e}")
+        logger.error(f"Path validation error: {e}")
         sys.exit(1)
     
     # Determine export modes
@@ -303,16 +234,16 @@ def main() -> None:
     include_code = not args.structure_only
     
     if not include_structure and not include_code:
-        logging.error("Cannot exclude both structure and code. Choose one mode.")
+        logger.error("Cannot exclude both structure and code. Choose one mode.")
         sys.exit(1)
     
     # Prepare output
     output_path = Path(args.output) if args.output else None
     
-    logging.info(f"Processing {len(validated_paths)} path(s)")
-    logging.info(f"Export mode: structure={include_structure}, code={include_code}")
+    logger.info(f"Processing {len(validated_paths)} path(s)")
+    logger.info(f"Export mode: structure={include_structure}, code={include_code}")
     if output_path:
-        logging.info(f"Output will be written to: {output_path}")
+        logger.info(f"Output will be written to: {output_path}")
     
     try:
         # Generate markdown content
@@ -324,7 +255,7 @@ def main() -> None:
         )
         
         if not content:
-            logging.warning("No content generated")
+            logger.warning("No content generated")
             sys.exit(1)
         
         # Write output
@@ -334,13 +265,13 @@ def main() -> None:
             sys.exit(1)
         
         if output_path:
-            logging.info("Export completed successfully!")
-        
+            logger.info("Export completed successfully!")
+
     except ContextExportError as e:
-        logging.error(f"Export error: {e}")
+        logger.error(f"Export error: {e}")
         sys.exit(1)
     except Exception as e:
-        logging.error(f"Unexpected error: {e}")
+        logger.error(f"Unexpected error: {e}")
         if config.verbose:
             import traceback
             traceback.print_exc()

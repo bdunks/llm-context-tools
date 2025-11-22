@@ -13,6 +13,9 @@ from typing import Dict, Set, Optional, Any, List
 from dataclasses import dataclass, field, asdict
 import logging
 
+# Module-level logger - does not configure root logger
+logger = logging.getLogger("llm_export")
+
 
 @dataclass
 class ExportConfig:
@@ -132,7 +135,7 @@ class ConfigManager:
             for config_name in self.DEFAULT_CONFIG_NAMES:
                 config_path = directory / config_name
                 if config_path.exists() and config_path.is_file():
-                    logging.info(f"Found config file: {config_path}")
+                    logger.info(f"Found config file: {config_path}")
                     return config_path
 
         return None
@@ -146,10 +149,10 @@ class ConfigManager:
             # Merge with existing config
             self._merge_config_data(data)
             self._config_file_used = config_path
-            logging.info(f"Loaded configuration from: {config_path}")
+            logger.info(f"Loaded configuration from: {config_path}")
 
         except (json.JSONDecodeError, IOError) as e:
-            logging.warning(f"Failed to load config file {config_path}: {e}")
+            logger.warning(f"Failed to load config file {config_path}: {e}")
 
     def _load_from_environment(self) -> None:
         """Load configuration from environment variables."""
@@ -169,9 +172,9 @@ class ConfigManager:
                 try:
                     parsed_value = parser(env_value)
                     setattr(self.config, attr_name, parsed_value)
-                    logging.debug(f"Set {attr_name} from environment: {parsed_value}")
+                    logger.debug(f"Set {attr_name} from environment: {parsed_value}")
                 except (ValueError, TypeError) as e:
-                    logging.warning(f"Failed to parse {env_var}={env_value}: {e}")
+                    logger.warning(f"Failed to parse {env_var}={env_value}: {e}")
 
     def _merge_config_data(self, data: Dict[str, Any]) -> None:
         """Merge configuration data into existing config."""
@@ -186,7 +189,7 @@ class ConfigManager:
                 else:
                     setattr(self.config, key, value)
             else:
-                logging.warning(f"Unknown configuration option: {key}")
+                logger.warning(f"Unknown configuration option: {key}")
 
     def save_config(self, config_path: Path, config: ExportConfig = None) -> None:
         """Save configuration to file."""
@@ -195,9 +198,9 @@ class ConfigManager:
             config_dict = config_to_save.to_dict()
             with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(config_dict, f, indent=2, sort_keys=True)
-            logging.info(f"Saved configuration to: {config_path}")
+            logger.info(f"Saved configuration to: {config_path}")
         except IOError as e:
-            logging.error(f"Failed to save config to {config_path}: {e}")
+            logger.error(f"Failed to save config to {config_path}: {e}")
 
     @staticmethod
     def _parse_extensions(value: str) -> Set[str]:

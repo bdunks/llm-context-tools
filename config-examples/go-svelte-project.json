@@ -1,0 +1,39 @@
+{
+  "include_patterns": [
+    "*.go",
+    "*.svelte",
+    "*.ts",
+    "*.js",
+    "*.css",
+    "*.html",
+    "*.json",
+    "*.md",
+    "go.mod",
+    "go.sum"
+  ],
+  "exclude_patterns": [
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+    "bin",
+    "tmp",
+    "coverage",
+    "test-results",
+    "playwright-report",
+    "test",
+    "*_test.go",
+    "*.test.ts",
+    "*.spec.ts",
+    "*.log",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "AGENTS.md"
+  ],
+  "max_file_size_mb": 2.0,
+  "include_hidden": false,
+  "max_depth": 10,
+  "verbose": false,
+  "log_level": "INFO"
+}

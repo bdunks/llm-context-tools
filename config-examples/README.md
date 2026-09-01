@@ -94,6 +94,20 @@ Optimized for Tauri desktop applications with Svelte frontend and Rust backend.
 
 **Best for:** Tauri desktop applications, cross-platform desktop apps, hybrid web-native applications
 
+### `go-svelte-project.json`
+Bare-minimum configuration for a Go backend server with a Svelte + TypeScript frontend (e.g. [commitrail](https://github.com/bdunks/commitrail)).
+
+**Features:**
+- Includes Go (`.go`, `go.mod`, `go.sum`), Svelte (`.svelte`), and TypeScript/JavaScript sources
+- Includes web assets (`.css`, `.html`) plus `.json` and `.md`
+- Ignores `node_modules`, `vendor`, compiled/embedded frontend output (`dist`, `build`), `bin`, `tmp`, and report artifacts
+- Excludes all tests: `*_test.go`, `*.test.ts`, `*.spec.ts`, and any `test/` directory
+- Uses **bare, slash-free patterns** (`*.go`, `bin`, …) rather than `**/`-prefixed ones. `PurePath.match()` is right-anchored, so a bare pattern matches at every depth *including the repo root*; a `**/`-prefixed pattern requires at least one parent directory and would silently miss root-level files like `spec.md` or `go.mod`
+- 2MB file size limit
+- No `context`/`request` prompt fields — add your own if using this for code review
+
+**Best for:** Go web services with an embedded SPA frontend, full-stack Go + Svelte/TS projects
+
 ## Customization
 
 Copy any example and modify for your needs:

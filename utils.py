@@ -8,8 +8,12 @@ and output management used across the context export tools.
 
 import sys
 from pathlib import Path
-from typing import List, Set, Optional, Generator, TextIO, Union
+from typing import List, Set, Optional, Generator, TextIO, Union, TYPE_CHECKING
 import logging
+
+if TYPE_CHECKING:
+    from config import ExportConfig
+    from patterns import Pattern
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger("llm_export")
@@ -74,24 +78,37 @@ def is_hidden_file_or_dir(path: Path) -> bool:
     return any(part.startswith('.') for part in path.parts)
 
 
-def path_matches_pattern(file_path: Path, pattern: str, base_path: Path) -> bool:
-    """
-    Check if a file path matches an ignore pattern using proper path matching.
-    
+def should_exclude_path(path: Path, config: "ExportConfig", base_path: Path) -> bool:
+    """Check if path should be excluded based on configuration.
+
     Args:
-        file_path: The file path to check
-        pattern: The ignore pattern (e.g., "config-examples/file.json")
-        base_path: Base path to make file_path relative to
-        
+        path: Path to check
+        config: Export configuration with exclude_patterns
+        base_path: Base path for relative matching
+
     Returns:
-        True if the path matches the pattern
+        True if path should be excluded
     """
-    try:
-        relative_path = file_path.relative_to(base_path)
-        return relative_path.match(pattern)
-    except ValueError:
-        # file_path is not relative to base_path
-        return False
+    from patterns import matches_any
+    return matches_any(path, config.exclude_patterns, base_path)
+
+
+def should_include_path(path: Path, config: "ExportConfig", base_path: Path) -> bool:
+    """Check if path should be included based on configuration.
+
+    Args:
+        path: Path to check
+        config: Export configuration with include_patterns
+        base_path: Base path for relative matching
+
+    Returns:
+        True if path should be included (or if no include patterns defined)
+    """
+    from patterns import matches_any
+    # If no include patterns, include everything (except what's excluded)
+    if not config.include_patterns:
+        return True
+    return matches_any(path, config.include_patterns, base_path)
 
 
 def filter_hidden_items(items: List[Path], include_hidden: bool) -> List[Path]:
@@ -111,64 +128,72 @@ def filter_hidden_items(items: List[Path], include_hidden: bool) -> List[Path]:
 
 
 def walk_project(
-    path: Path, 
-    ignore_patterns: Optional[Set[str]] = None,
-    include_hidden: bool = True,
-    max_depth: Optional[int] = None,
+    path: Path,
+    config: "ExportConfig",
     current_depth: int = 0,
     base_path: Optional[Path] = None
 ) -> Generator[Path, None, None]:
     """
     Recursively walk a directory, yielding files and directories that match criteria.
-    
-    This unified function consolidates directory traversal logic used by both
-    structure export and file finding operations.
-    
+
+    This unified function consolidates directory traversal logic using pattern-based
+    filtering (v2.0+).
+
     Args:
         path: Path to walk (file or directory)
-        ignore_patterns: Set of patterns to ignore
-        include_hidden: Whether to include hidden files and directories
-        max_depth: Maximum directory depth (None for unlimited)
+        config: Export configuration with include/exclude patterns and other settings
         current_depth: Current recursion depth (internal use)
         base_path: Base path for relative pattern matching
-        
+
     Yields:
         Path objects for files and directories that meet the criteria
+
+    Examples:
+        >>> from config import ExportConfig
+        >>> from patterns import Pattern
+        >>> cfg = ExportConfig(
+        ...     include_patterns=[Pattern("**/*.py", "glob")],
+        ...     exclude_patterns=[Pattern("**/__pycache__", "glob")]
+        ... )
+        >>> for p in walk_project(Path("src"), cfg):
+        ...     print(p)
     """
-    ignore_patterns = ignore_patterns or set()
     base_path = base_path or path
-    
+
     # Check depth limit
-    if max_depth is not None and current_depth >= max_depth:
+    if config.max_depth is not None and current_depth >= config.max_depth:
         return
-    
-    # Check if this path should be ignored
-    if any(path_matches_pattern(path, pattern, base_path) for pattern in ignore_patterns):
+
+    # Check if this path should be excluded (highest priority)
+    if should_exclude_path(path, config, base_path):
         return
-        
+
     # Check hidden file filtering
-    if not include_hidden and is_hidden_file_or_dir(path):
+    if not config.include_hidden and is_hidden_file_or_dir(path):
         return
-    
+
+    # For files, check if they should be included
+    if path.is_file():
+        if not should_include_path(path, config, base_path):
+            return  # File doesn't match any include pattern
+
     # Yield the current path
     yield path
-    
+
     # If it's a directory, recurse into it
     if path.is_dir():
         try:
             # Get directory contents
             items = list(path.iterdir())
-            
+
             # Sort items for consistent order: directories first, then files
             items.sort(key=lambda p: (p.is_file(), p.name.lower()))
-            
+
             # Recursively walk each item
             for item in items:
                 yield from walk_project(
                     item,
-                    ignore_patterns,
-                    include_hidden,
-                    max_depth,
+                    config,
                     current_depth + 1,
                     base_path
                 )
@@ -176,37 +201,9 @@ def walk_project(
             logger.warning(f"Could not access {path}: {e}")
 
 
-def find_files_by_extensions(
-    paths: List[Path], 
-    extensions: Set[str],
-    ignore_patterns: Optional[Set[str]] = None,
-    include_hidden: bool = True
-) -> Generator[Path, None, None]:
-    """
-    Find files with specified extensions in given paths using unified traversal.
-    
-    Args:
-        paths: List of paths to search (files or directories)
-        extensions: Set of file extensions to match (e.g., {'.py', '.md'})
-        ignore_patterns: Optional set of patterns to ignore
-        include_hidden: Whether to include hidden files and directories (starting with '.')
-        
-    Yields:
-        Path objects for matching files
-    """
-    for path in paths:
-        # For individual files, check if they match criteria directly
-        if path.is_file():
-            base_path = path.parent if path.parent != path else Path('.')
-            # Use walk_project for consistent filtering, even for single files
-            for found_path in walk_project(path, ignore_patterns, include_hidden, base_path=base_path):
-                if found_path.is_file() and found_path.suffix.lower() in extensions:
-                    yield found_path
-        elif path.is_dir():
-            # Use unified traversal for directories
-            for found_path in walk_project(path, ignore_patterns, include_hidden):
-                if found_path.is_file() and found_path.suffix.lower() in extensions:
-                    yield found_path
+# Removed: find_files_by_extensions()
+# File filtering is now handled entirely within walk_project() using pattern-based
+# configuration. Use walk_project() directly with include_patterns set in ExportConfig.
 
 
 def safe_read_file(file_path: Path) -> Optional[str]:

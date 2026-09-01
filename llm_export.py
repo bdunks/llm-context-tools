@@ -19,6 +19,7 @@ logger = logging.getLogger("llm_export")
 
 from utils import ContextExportError, setup_logging, safe_write_output
 from config import ConfigManager, ExportConfig, PRESET_CONFIGS, merge_presets, parse_preset_chain
+from patterns import Pattern
 from builder import export_structure_and_code
 
 
@@ -61,13 +62,25 @@ def get_final_config(args: argparse.Namespace) -> ExportConfig:
         config = config_manager.load_config(config_file)
     
     # 3. Override with command-line arguments
-    if args.extensions:
-        config.file_extensions = config_manager._parse_extensions(args.extensions)
-    if args.ignore:
-        additional_ignore = {
-            pattern.strip() for pattern in args.ignore.split(',') if pattern.strip()
-        }
-        config.ignore_patterns.update(additional_ignore)
+
+    # Pattern-based filtering (v2.0+)
+    if hasattr(args, 'include') and args.include:
+        for pattern_str in args.include:
+            config.include_patterns.append(Pattern(pattern=pattern_str, type="glob"))
+
+    if hasattr(args, 'include_regex') and args.include_regex:
+        for pattern_str in args.include_regex:
+            config.include_patterns.append(Pattern(pattern=pattern_str, type="regex"))
+
+    if hasattr(args, 'exclude') and args.exclude:
+        for pattern_str in args.exclude:
+            config.exclude_patterns.append(Pattern(pattern=pattern_str, type="glob"))
+
+    if hasattr(args, 'exclude_regex') and args.exclude_regex:
+        for pattern_str in args.exclude_regex:
+            config.exclude_patterns.append(Pattern(pattern=pattern_str, type="regex"))
+
+    # Other configuration overrides
     if args.max_size is not None:
         config.max_file_size_mb = args.max_size
     if args.max_depth is not None:
@@ -146,17 +159,27 @@ def main() -> None:
         help="Save current configuration to specified file."
     )
     
-    # File filtering options
+    # File filtering options (v2.0 - pattern-based)
     filter_group = parser.add_argument_group('File Filtering')
     filter_group.add_argument(
-        '--extensions',
-        type=str,
-        help="Comma-separated list of file extensions (e.g., '.py,.js,.ts')."
+        '--include',
+        action='append',
+        help="Include files matching glob pattern (can be specified multiple times). Example: --include '**/*.py'"
     )
     filter_group.add_argument(
-        '--ignore',
-        type=str,
-        help="Comma-separated list of patterns to ignore."
+        '--include-regex',
+        action='append',
+        help="Include files matching regex pattern (can be specified multiple times). Example: --include-regex '.*\\.test\\.py$'"
+    )
+    filter_group.add_argument(
+        '--exclude',
+        action='append',
+        help="Exclude files matching glob pattern (can be specified multiple times). Example: --exclude '**/__pycache__'"
+    )
+    filter_group.add_argument(
+        '--exclude-regex',
+        action='append',
+        help="Exclude files matching regex pattern (can be specified multiple times). Example: --exclude-regex '.*\\.min\\.js$'"
     )
     filter_group.add_argument(
         '--max-size',
@@ -199,7 +222,9 @@ def main() -> None:
     if args.list_presets:
         print("Available preset configurations:")
         for name, preset in PRESET_CONFIGS.items():
-            print(f"  {name}: {', '.join(sorted(preset.file_extensions))}")
+            # Show include patterns instead of file_extensions
+            patterns = [p.pattern for p in preset.include_patterns]
+            print(f"  {name}: {', '.join(sorted(patterns))}")
         sys.exit(0)
     
     # Validate that paths are provided when not listing presets

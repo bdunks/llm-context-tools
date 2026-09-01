@@ -1,12 +1,12 @@
 {
-  "file_extensions": [
-    ".md",
-    ".txt"
+  "include_patterns": [
+    "**/*.md",
+    "**/*.txt"
   ],
-  "ignore_patterns": [
-    ".git",
-    "node_modules",
-    "__pycache__"
+  "exclude_patterns": [
+    "**/.git",
+    "**/node_modules",
+    "**/__pycache__"
   ],
   "max_file_size_mb": 1.0,
   "include_hidden": false,

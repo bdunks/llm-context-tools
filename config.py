@@ -13,32 +13,24 @@ from typing import Dict, Set, Optional, Any, List
 from dataclasses import dataclass, field, asdict
 import logging
 
+from patterns import Pattern, pattern_list_from_mixed
+
 # Module-level logger - does not configure root logger
 logger = logging.getLogger("llm_export")
 
 
 @dataclass
 class ExportConfig:
-    """Configuration class for context export tools."""
+    """Configuration class for context export tools.
+
+    v2.0 uses pattern-based filtering instead of file_extensions and ignore_patterns.
+    """
+
+    # Pattern-based file filtering (v2.0+)
+    include_patterns: List[Pattern] = field(default_factory=list)
+    exclude_patterns: List[Pattern] = field(default_factory=list)
 
     # File processing settings
-    file_extensions: Set[str] = field(
-        default_factory=lambda: {".py", ".js", ".ts", ".md"}
-    )
-    ignore_patterns: Set[str] = field(
-        default_factory=lambda: {
-            "__pycache__",
-            ".git",
-            ".venv",
-            "node_modules",
-            ".pytest_cache",
-            ".mypy_cache",
-            ".coverage",
-            "dist",
-            "build",
-            ".DS_Store",
-        }
-    )
     max_file_size_mb: float = 10.0
 
     # Directory structure settings
@@ -54,21 +46,52 @@ class ExportConfig:
     log_level: str = "INFO"
 
     def to_dict(self) -> Dict[str, Any]:
-        """Convert config to dictionary, handling sets properly."""
-        result = asdict(self)
-        # Convert sets to lists for JSON serialization
-        result["file_extensions"] = list(self.file_extensions)
-        result["ignore_patterns"] = list(self.ignore_patterns)
+        """Convert config to dictionary for JSON serialization."""
+        result = {}
+        for key, value in asdict(self).items():
+            if key in ("include_patterns", "exclude_patterns"):
+                # Serialize Pattern objects
+                result[key] = [p.to_dict() if hasattr(p, 'to_dict') else p for p in value]
+            else:
+                result[key] = value
         return result
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "ExportConfig":
-        """Create config from dictionary, handling sets properly."""
-        # Convert lists back to sets
+        """Create config from dictionary, supporting both v1 and v2 formats."""
+        # Convert pattern lists (support both strings and dicts)
+        if "include_patterns" in data:
+            data["include_patterns"] = pattern_list_from_mixed(data["include_patterns"])
+        if "exclude_patterns" in data:
+            data["exclude_patterns"] = pattern_list_from_mixed(data["exclude_patterns"])
+
+        # Handle legacy v1 format: file_extensions -> include_patterns
         if "file_extensions" in data:
-            data["file_extensions"] = set(data["file_extensions"])
+            logger.warning(
+                "Config uses deprecated 'file_extensions' field. "
+                "Please migrate to 'include_patterns'. Run: python migrate_config.py"
+            )
+            # Convert extensions to include patterns
+            extensions = data.pop("file_extensions")
+            if isinstance(extensions, (list, set)):
+                legacy_includes = [Pattern(f"**/*{ext}", "glob") for ext in extensions]
+                data.setdefault("include_patterns", []).extend(legacy_includes)
+
+        # Handle legacy v1 format: ignore_patterns -> exclude_patterns
         if "ignore_patterns" in data:
-            data["ignore_patterns"] = set(data["ignore_patterns"])
+            logger.warning(
+                "Config uses deprecated 'ignore_patterns' field. "
+                "Please migrate to 'exclude_patterns'. Run: python migrate_config.py"
+            )
+            # Convert ignore patterns to exclude patterns
+            patterns = data.pop("ignore_patterns")
+            if isinstance(patterns, (list, set)):
+                legacy_excludes = [
+                    Pattern(f"**/{p}" if not p.startswith("*") else p, "glob")
+                    for p in patterns
+                ]
+                data.setdefault("exclude_patterns", []).extend(legacy_excludes)
+
         return cls(**data)
 
 
@@ -157,8 +180,8 @@ class ConfigManager:
     def _load_from_environment(self) -> None:
         """Load configuration from environment variables."""
         env_mappings = {
-            "LLM_EXPORT_EXTENSIONS": ("file_extensions", self._parse_extensions),
-            "LLM_EXPORT_IGNORE": ("ignore_patterns", self._parse_patterns),
+            "LLM_EXPORT_INCLUDE": ("include_patterns", self._parse_include_patterns),
+            "LLM_EXPORT_EXCLUDE": ("exclude_patterns", self._parse_exclude_patterns),
             "LLM_EXPORT_MAX_SIZE": ("max_file_size_mb", float),
             "LLM_EXPORT_VERBOSE": ("verbose", self._parse_bool),
             "LLM_EXPORT_LOG_LEVEL": ("log_level", str),
@@ -171,7 +194,11 @@ class ConfigManager:
             if env_value is not None:
                 try:
                     parsed_value = parser(env_value)
-                    setattr(self.config, attr_name, parsed_value)
+                    if attr_name in ("include_patterns", "exclude_patterns"):
+                        # Extend existing patterns instead of replacing
+                        getattr(self.config, attr_name).extend(parsed_value)
+                    else:
+                        setattr(self.config, attr_name, parsed_value)
                     logger.debug(f"Set {attr_name} from environment: {parsed_value}")
                 except (ValueError, TypeError) as e:
                     logger.warning(f"Failed to parse {env_var}={env_value}: {e}")
@@ -180,10 +207,11 @@ class ConfigManager:
         """Merge configuration data into existing config."""
         for key, value in data.items():
             if hasattr(self.config, key):
-                if key in ["file_extensions", "ignore_patterns"]:
-                    # Convert lists to sets for these fields
+                if key in ["include_patterns", "exclude_patterns"]:
+                    # Convert to Pattern objects if needed
                     if isinstance(value, list):
-                        setattr(self.config, key, set(value))
+                        patterns = pattern_list_from_mixed(value)
+                        setattr(self.config, key, patterns)
                     else:
                         setattr(self.config, key, value)
                 else:
@@ -203,16 +231,16 @@ class ConfigManager:
             logger.error(f"Failed to save config to {config_path}: {e}")
 
     @staticmethod
-    def _parse_extensions(value: str) -> Set[str]:
-        """Parse file extensions from string."""
-        extensions = [ext.strip() for ext in value.split(",")]
-        # Ensure extensions start with dot
-        return {ext if ext.startswith(".") else f".{ext}" for ext in extensions if ext}
+    def _parse_include_patterns(value: str) -> List[Pattern]:
+        """Parse include patterns from comma-separated string."""
+        pattern_strings = [p.strip() for p in value.split(",") if p.strip()]
+        return [Pattern(pattern=p, type="glob") for p in pattern_strings]
 
     @staticmethod
-    def _parse_patterns(value: str) -> Set[str]:
-        """Parse ignore patterns from string."""
-        return {pattern.strip() for pattern in value.split(",") if pattern.strip()}
+    def _parse_exclude_patterns(value: str) -> List[Pattern]:
+        """Parse exclude patterns from comma-separated string."""
+        pattern_strings = [p.strip() for p in value.split(",") if p.strip()]
+        return [Pattern(pattern=p, type="glob") for p in pattern_strings]
 
     @staticmethod
     def _parse_bool(value: str) -> bool:
@@ -231,61 +259,113 @@ class ConfigManager:
         return self._config_file_used
 
 
-# Preset configurations for common use cases
+# Preset configurations for common use cases (v2.0 - pattern-based)
 PRESET_CONFIGS = {
     "python": ExportConfig(
-        file_extensions={".py", ".pyx", ".pyi"},
-        ignore_patterns={
-            "__pycache__",
-            ".pytest_cache",
-            ".mypy_cache",
-            ".coverage",
-            "dist",
-            "build",
-            ".venv",
-            "venv",
-        },
+        include_patterns=[
+            Pattern("**/*.py", "glob"),
+            Pattern("**/*.pyx", "glob"),
+            Pattern("**/*.pyi", "glob"),
+        ],
+        exclude_patterns=[
+            Pattern("**/__pycache__", "glob"),
+            Pattern("**/.pytest_cache", "glob"),
+            Pattern("**/.mypy_cache", "glob"),
+            Pattern("**/.coverage", "glob"),
+            Pattern("**/dist", "glob"),
+            Pattern("**/build", "glob"),
+            Pattern("**/.venv", "glob"),
+            Pattern("**/venv", "glob"),
+        ],
     ),
     "javascript": ExportConfig(
-        file_extensions={".js", ".jsx", ".ts", ".tsx", ".mjs"},
-        ignore_patterns={"node_modules", "dist", "build", ".next", ".nuxt", "coverage"},
+        include_patterns=[
+            Pattern("**/*.js", "glob"),
+            Pattern("**/*.jsx", "glob"),
+            Pattern("**/*.ts", "glob"),
+            Pattern("**/*.tsx", "glob"),
+            Pattern("**/*.mjs", "glob"),
+        ],
+        exclude_patterns=[
+            Pattern("**/node_modules", "glob"),
+            Pattern("**/dist", "glob"),
+            Pattern("**/build", "glob"),
+            Pattern("**/.next", "glob"),
+            Pattern("**/.nuxt", "glob"),
+            Pattern("**/coverage", "glob"),
+        ],
     ),
     "web": ExportConfig(
-        file_extensions={
-            ".html",
-            ".css",
-            ".scss",
-            ".sass",
-            ".js",
-            ".jsx",
-            ".ts",
-            ".tsx",
-        },
-        ignore_patterns={"node_modules", "dist", "build", ".next", ".nuxt", "coverage"},
+        include_patterns=[
+            Pattern("**/*.html", "glob"),
+            Pattern("**/*.css", "glob"),
+            Pattern("**/*.scss", "glob"),
+            Pattern("**/*.sass", "glob"),
+            Pattern("**/*.js", "glob"),
+            Pattern("**/*.jsx", "glob"),
+            Pattern("**/*.ts", "glob"),
+            Pattern("**/*.tsx", "glob"),
+        ],
+        exclude_patterns=[
+            Pattern("**/node_modules", "glob"),
+            Pattern("**/dist", "glob"),
+            Pattern("**/build", "glob"),
+            Pattern("**/.next", "glob"),
+            Pattern("**/.nuxt", "glob"),
+            Pattern("**/coverage", "glob"),
+        ],
     ),
     "elixir": ExportConfig(
-        file_extensions={".ex", ".exs", ".heex", ".eex"},
-        ignore_patterns={"_build", "deps", ".elixir_ls", "cover"},
+        include_patterns=[
+            Pattern("**/*.ex", "glob"),
+            Pattern("**/*.exs", "glob"),
+            Pattern("**/*.heex", "glob"),
+            Pattern("**/*.eex", "glob"),
+        ],
+        exclude_patterns=[
+            Pattern("**/_build", "glob"),
+            Pattern("**/deps", "glob"),
+            Pattern("**/.elixir_ls", "glob"),
+            Pattern("**/cover", "glob"),
+        ],
     ),
     "docs": ExportConfig(
-        file_extensions={".md", ".rst", ".txt", ".adoc"},
-        ignore_patterns={".git", "_site", "_build", "node_modules"},
+        include_patterns=[
+            Pattern("**/*.md", "glob"),
+            Pattern("**/*.rst", "glob"),
+            Pattern("**/*.txt", "glob"),
+            Pattern("**/*.adoc", "glob"),
+        ],
+        exclude_patterns=[
+            Pattern("**/.git", "glob"),
+            Pattern("**/_site", "glob"),
+            Pattern("**/_build", "glob"),
+            Pattern("**/node_modules", "glob"),
+        ],
     ),
     "godot": ExportConfig(
-        file_extensions={".gd", ".cs", ".tres", ".tscn", ".godot", ".cfg", ".import"},
-        ignore_patterns={
-            ".godot",
-            ".import",
-            ".tmp",
-            "addons",
-            "builds",
-            "export_presets.cfg",
-            "reports",
-            ".mono",
-            "bin",
-            "obj",
-            ".vs",
-        },
+        include_patterns=[
+            Pattern("**/*.gd", "glob"),
+            Pattern("**/*.cs", "glob"),
+            Pattern("**/*.tres", "glob"),
+            Pattern("**/*.tscn", "glob"),
+            Pattern("**/*.godot", "glob"),
+            Pattern("**/*.cfg", "glob"),
+            Pattern("**/*.import", "glob"),
+        ],
+        exclude_patterns=[
+            Pattern("**/.godot", "glob"),
+            Pattern("**/.import", "glob"),
+            Pattern("**/.tmp", "glob"),
+            Pattern("**/addons", "glob"),
+            Pattern("**/builds", "glob"),
+            Pattern("**/export_presets.cfg", "glob"),
+            Pattern("**/reports", "glob"),
+            Pattern("**/.mono", "glob"),
+            Pattern("**/bin", "glob"),
+            Pattern("**/obj", "glob"),
+            Pattern("**/.vs", "glob"),
+        ],
         max_file_size_mb=5.0,
         include_hidden=False,
     ),
@@ -297,7 +377,7 @@ def merge_presets(*preset_names: str) -> ExportConfig:
     Merge multiple preset configurations into a single configuration.
 
     Later presets override earlier ones for conflicting settings.
-    File extensions and ignore patterns are combined (union).
+    Include and exclude patterns are combined (all patterns from all presets).
 
     Args:
         *preset_names: Names of presets to merge
@@ -316,18 +396,18 @@ def merge_presets(*preset_names: str) -> ExportConfig:
     if invalid_presets:
         raise ValueError(f"Invalid preset names: {', '.join(invalid_presets)}")
 
-    # Start with the first preset
+    # Start with empty config
     merged_config = ExportConfig()
-    merged_extensions = set()
-    merged_ignore_patterns = set()
+    merged_include_patterns = []
+    merged_exclude_patterns = []
 
     # Merge each preset in order
     for preset_name in preset_names:
         preset = PRESET_CONFIGS[preset_name]
 
-        # Combine file extensions and ignore patterns
-        merged_extensions.update(preset.file_extensions)
-        merged_ignore_patterns.update(preset.ignore_patterns)
+        # Combine include and exclude patterns
+        merged_include_patterns.extend(preset.include_patterns)
+        merged_exclude_patterns.extend(preset.exclude_patterns)
 
         # Override other settings with the latest preset's values
         merged_config.max_file_size_mb = preset.max_file_size_mb
@@ -336,9 +416,9 @@ def merge_presets(*preset_names: str) -> ExportConfig:
         merged_config.verbose = preset.verbose
         merged_config.log_level = preset.log_level
 
-    # Set the combined extensions and patterns
-    merged_config.file_extensions = merged_extensions
-    merged_config.ignore_patterns = merged_ignore_patterns
+    # Set the combined patterns
+    merged_config.include_patterns = merged_include_patterns
+    merged_config.exclude_patterns = merged_exclude_patterns
 
     return merged_config
 

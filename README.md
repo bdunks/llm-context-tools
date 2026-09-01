@@ -6,10 +6,12 @@ Python tools for exporting project context to formats optimized for Large Langua
 
 - **Directory Structure Export**: Generate clean, hierarchical views of project structures
 - **Code File Export**: Bundle source code files into markdown documents with syntax highlighting
+- **Pattern-Based Filtering**: Powerful glob and regex pattern matching for precise file selection
 - **Configuration Management**: JSON-based configuration with environment variable support
 - **Preset Configurations**: Ready-made configs for popular languages and frameworks
-- **Advanced Filtering**: Size limits, ignore patterns, file extension filtering
+- **Advanced Filtering**: Include/exclude patterns, size limits, depth control
 - **Extensible Design**: Modular architecture for easy customization
+- **Zero Dependencies**: Uses only Python standard library
 
 ## Installation
 
@@ -24,14 +26,17 @@ cd llm-context-tools
 ## Quick Start
 
 ```bash
-# Export both structure and code for a Python project
+# Export both structure and code for a Python project using preset
 python llm_export.py --preset python my_project/
 
 # Export only directory structure
 python llm_export.py --structure-only my_project/
 
-# Export only code files
-python llm_export.py --code-only --extensions ".py,.pyx" my_project/
+# Export only code files with pattern matching
+python llm_export.py --code-only --include "**/*.py" --include "**/*.pyx" my_project/
+
+# Exclude test files using regex
+python llm_export.py --include "**/*.py" --exclude-regex ".*\.test\.py$" src/
 
 # Save to file with custom configuration
 python llm_export.py --preset javascript --max-size 5 -o project_export.md src/
@@ -46,19 +51,63 @@ Create `.llm-export-config.json` in your project root or home directory:
 
 ```json
 {
-  "file_extensions": [".py", ".js", ".ts", ".md"],
-  "ignore_patterns": ["__pycache__", ".git", "node_modules", "dist"],
+  "include_patterns": [
+    "**/*.py",
+    "**/*.js",
+    "**/*.ts",
+    "**/*.md"
+  ],
+  "exclude_patterns": [
+    "**/__pycache__",
+    "**/.git",
+    "**/node_modules",
+    "**/dist"
+  ],
   "max_file_size_mb": 10.0,
   "max_depth": null,
   "include_hidden": false
 }
 ```
 
+**Pattern Format:**
+- **Simplified format:** Bare strings are treated as glob patterns
+  ```json
+  "include_patterns": ["**/*.py", "**/*.js"]
+  ```
+
+- **Explicit format:** Specify pattern type (glob or regex)
+  ```json
+  "include_patterns": [
+    {"pattern": "**/*.py", "type": "glob"},
+    {"pattern": ".*\\.test\\.js$", "type": "regex"}
+  ]
+  ```
+
+### Pattern Syntax
+
+**Glob Patterns (default):**
+- `*.py` - Match any `.py` file in current directory
+- `**/*.py` - Match `.py` files recursively in all subdirectories
+- `src/**/*.js` - Match `.js` files under `src/` directory
+- `**/test_*.py` - Match files starting with `test_`
+- `**/__pycache__` - Match `__pycache__` directories anywhere
+
+**Regex Patterns (opt-in):**
+- `.*\.test\.(js|ts)$` - Match `.test.js` and `.test.ts` files
+- `.*\.config\..*` - Match files with `.config.` in the name
+- `file[0-9]+\.py` - Match `file0.py`, `file1.py`, etc.
+
+**Pattern Evaluation Order:**
+1. Check if path is hidden (if `include_hidden=false`) → EXCLUDE
+2. Check `exclude_patterns` → EXCLUDE if match
+3. Check `include_patterns` → INCLUDE if match
+4. Default → EXCLUDE (if include_patterns specified but no match)
+
 ### Environment Variables
 
 ```bash
-export LLM_EXPORT_EXTENSIONS=".py,.js,.ts"
-export LLM_EXPORT_IGNORE="__pycache__,.git,node_modules"
+export LLM_EXPORT_INCLUDE="**/*.py,**/*.js"
+export LLM_EXPORT_EXCLUDE="**/__pycache__,**/node_modules"
 export LLM_EXPORT_MAX_SIZE=5.0
 export LLM_EXPORT_MAX_DEPTH=3
 export LLM_EXPORT_INCLUDE_HIDDEN=true
@@ -95,10 +144,12 @@ python llm_export.py --preset "godot,docs" game_project/
 ```
 usage: llm_export.py [-h] [--structure-only] [--code-only] [-o OUTPUT]
                      [-c CONFIG]
-                     [--preset {python,javascript,web,elixir,docs}]
-                     [--save-config SAVE_CONFIG] [--extensions EXTENSIONS]
-                     [--ignore IGNORE] [--max-size MAX_SIZE]
-                     [--max-depth MAX_DEPTH] [--include-hidden] [--log-level LEVEL]
+                     [--preset {python,javascript,web,elixir,docs,godot}]
+                     [--save-config SAVE_CONFIG]
+                     [--include PATTERN] [--include-regex PATTERN]
+                     [--exclude PATTERN] [--exclude-regex PATTERN]
+                     [--max-size MAX_SIZE] [--max-depth MAX_DEPTH]
+                     [--include-hidden] [--log-level LEVEL]
                      [-v] [--list-presets]
                      paths [paths ...]
 
@@ -111,16 +162,26 @@ Output Options:
 
 Configuration:
   -c, --config CONFIG  Path to configuration file
-  --preset PRESET      Use preset configuration
+  --preset PRESET      Use preset configuration (supports chaining with '+' or ',')
   --save-config FILE   Save current config to file
 
-File Filtering:
-  --extensions EXTS    File extensions (.py,.js,.ts)
-  --ignore PATTERNS    Ignore patterns (comma-separated)
-  --max-size MB        Maximum file size in MB
-  --max-depth N        Maximum directory depth
-  --include-hidden     Include hidden files (starting with '.')
-  --log-level LEVEL    Set logging level (DEBUG, INFO, WARNING, ERROR)
+File Filtering (Pattern-Based):
+  --include PATTERN           Include files matching glob pattern (repeatable)
+                              Example: --include '**/*.py'
+  --include-regex PATTERN     Include files matching regex pattern (repeatable)
+                              Example: --include-regex '.*\.test\.py$'
+  --exclude PATTERN           Exclude files matching glob pattern (repeatable)
+                              Example: --exclude '**/__pycache__'
+  --exclude-regex PATTERN     Exclude files matching regex pattern (repeatable)
+                              Example: --exclude-regex '.*\.min\.js$'
+  --max-size MB               Maximum file size in MB
+  --max-depth N               Maximum directory depth
+  --include-hidden            Include hidden files (starting with '.')
+  --log-level LEVEL           Set logging level (DEBUG, INFO, WARNING, ERROR)
+
+Utility Options:
+  -v, --verbose         Enable verbose logging
+  --list-presets        List available preset configurations
 ```
 
 ## Examples
@@ -160,13 +221,20 @@ python llm_export.py --preset "python+docs" my_project/
 ### Advanced Filtering
 
 ```bash
-# Large files only
-python llm_export.py --extensions ".py" --max-size 0.1 --code-only src/
+# Include only Python files, exclude tests
+python llm_export.py --include "**/*.py" --exclude "**/*test*.py" --code-only src/
 
-# Specific patterns
-python llm_export.py --ignore "__pycache__,*.pyc,.pytest_cache" --preset python .
+# Combine glob and regex patterns
+python llm_export.py --include "**/*.js" --exclude-regex ".*\.min\.js$" frontend/
 
-# Structure with size info
+# Complex filtering with multiple patterns
+python llm_export.py \
+  --include "**/*.py" --include "**/*.pyx" \
+  --exclude "**/__pycache__" --exclude "**/.pytest_cache" \
+  --exclude-regex ".*_pb2\.py$" \
+  src/
+
+# Structure with depth limit
 python llm_export.py --structure-only --include-hidden --max-depth 2 .
 ```
 
@@ -179,8 +247,45 @@ python llm_export.py --preset python --max-size 5 --save-config my-config.json .
 # Use custom config
 python llm_export.py --config my-config.json src/
 
-# Override config settings
-python llm_export.py --config base.json --extensions ".py,.pyx" --verbose src/
+# Override config settings with additional patterns
+python llm_export.py --config base.json --include "**/*.pyx" --verbose src/
+```
+
+### Migration from v1 to v2
+
+If you have existing v1 configuration files, use the migration script:
+
+```bash
+# Migrate a config file
+python migrate_config.py old-config.json > new-config.json
+
+# Or save directly to a file
+python migrate_config.py old-config.json -o new-config.json
+
+# Force migration even if file appears to be v2
+python migrate_config.py old-config.json -f -o new-config.json
+```
+
+**What Changed:**
+- `file_extensions` → `include_patterns` (e.g., `.py` becomes `**/*.py`)
+- `ignore_patterns` → `exclude_patterns` (e.g., `__pycache__` becomes `**/__pycache__`)
+- New support for regex patterns alongside glob patterns
+- More powerful pattern matching with explicit include/exclude semantics
+
+**Before (v1):**
+```json
+{
+  "file_extensions": [".py", ".js"],
+  "ignore_patterns": ["__pycache__", "node_modules"]
+}
+```
+
+**After (v2):**
+```json
+{
+  "include_patterns": ["**/*.py", "**/*.js"],
+  "exclude_patterns": ["**/__pycache__", "**/node_modules"]
+}
 ```
 
 ## Output Examples
@@ -233,11 +338,21 @@ def helper_function():
 
 The tool is built with a modular architecture:
 
+- **`patterns.py`**: Pattern matching infrastructure (glob and regex support)
+- **`config.py`**: Configuration management with JSON files, environment variables, and presets
 - **`utils.py`**: Shared utilities for file operations, error handling, and formatting
-- **`config.py`**: Configuration management with JSON files and environment variables
 - **`export_file_structure.py`**: Directory structure export functions
-- **`export_to_md.py`**: Code file export functions  
+- **`export_to_md.py`**: Code file export functions
 - **`llm_export.py`**: Main CLI tool providing unified interface
+- **`builder.py`**: High-level builder combining structure and code exports
+- **`migrate_config.py`**: Migration script for v1→v2 config conversion
+
+**Key Data Flow:**
+1. Configuration loaded from file/env/CLI → `ExportConfig` object
+2. `walk_project()` traverses directories with pattern-based filtering
+3. Pattern matching uses `Pattern` objects (glob or regex)
+4. Files/directories yielded only if they pass include/exclude checks
+5. Export functions format output as markdown
 
 ## Contributing
 

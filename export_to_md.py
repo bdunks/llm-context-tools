@@ -14,7 +14,7 @@ import logging
 logger = logging.getLogger("llm_export")
 
 from utils import (
-    find_files_by_extensions, safe_read_file, get_language_from_extension,
+    walk_project, safe_read_file, get_language_from_extension,
     create_markdown_header, format_file_size
 )
 from config import ExportConfig
@@ -39,31 +39,31 @@ def create_markdown_from_paths(
     """
     markdown_parts = []
 
-    logger.info(f"Searching for files with extensions {config.file_extensions} in: {paths}")
+    pattern_summary = f"{len(config.include_patterns)} include patterns" if config.include_patterns else "all files"
+    logger.info(f"Searching for files matching {pattern_summary} in: {paths}")
 
-    # Find all matching files
-    all_files_generator = find_files_by_extensions(
-        paths, 
-        config.file_extensions, 
-        config.ignore_patterns,
-        config.include_hidden
-    )
-
+    # Find all matching files using walk_project with pattern-based filtering
     processed_files = []
     max_size_bytes = config.max_file_size_mb * 1024 * 1024
-    
-    # Process files with size filtering
-    for file_path in all_files_generator:
-        try:
-            if file_path.stat().st_size <= max_size_bytes:
-                processed_files.append(file_path)
-            else:
-                logger.warning(
-                    f"Skipping large file: {file_path} "
-                    f"({format_file_size(file_path.stat().st_size)})"
-                )
-        except OSError as e:
-            logger.warning(f"Could not check size of {file_path}: {e}")
+
+    # Process each path
+    for path in paths:
+        # Use walk_project which handles pattern filtering internally
+        for found_path in walk_project(path, config):
+            # Only process files (not directories)
+            if not found_path.is_file():
+                continue
+
+            try:
+                if found_path.stat().st_size <= max_size_bytes:
+                    processed_files.append(found_path)
+                else:
+                    logger.warning(
+                        f"Skipping large file: {found_path} "
+                        f"({format_file_size(found_path.stat().st_size)})"
+                    )
+            except OSError as e:
+                logger.warning(f"Could not check size of {found_path}: {e}")
     
     if not processed_files:
         logger.warning("No files found or all were filtered out.")

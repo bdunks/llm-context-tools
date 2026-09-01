@@ -13,7 +13,7 @@ import logging
 # Module-level logger - does not configure root logger
 logger = logging.getLogger("llm_export")
 
-from utils import filter_hidden_items, path_matches_pattern, walk_project
+from utils import filter_hidden_items, walk_project
 from config import ExportConfig
 
 
@@ -48,9 +48,7 @@ def generate_tree(
         # Use unified traversal to get all paths
         paths = list(walk_project(
             dir_path,
-            config.ignore_patterns,
-            config.include_hidden,
-            config.max_depth,
+            config,
             current_depth,
             base_path
         ))

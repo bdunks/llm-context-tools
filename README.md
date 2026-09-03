@@ -33,10 +33,10 @@ python llm_export.py --preset python my_project/
 python llm_export.py --structure-only my_project/
 
 # Export only code files with pattern matching
-python llm_export.py --code-only --include "**/*.py" --include "**/*.pyx" my_project/
+python llm_export.py --code-only --include "*.py" --include "*.pyx" my_project/
 
 # Exclude test files using regex
-python llm_export.py --include "**/*.py" --exclude-regex ".*\.test\.py$" src/
+python llm_export.py --include "*.py" --exclude-regex ".*\.test\.py$" src/
 
 # Save to file with custom configuration
 python llm_export.py --preset javascript --max-size 5 -o project_export.md src/
@@ -52,16 +52,15 @@ Create `.llm-export-config.json` in your project root or home directory:
 ```json
 {
   "include_patterns": [
-    "**/*.py",
-    "**/*.js",
-    "**/*.ts",
-    "**/*.md"
+    "*.py",
+    "*.js",
+    "*.ts",
+    "*.md"
   ],
   "exclude_patterns": [
-    "**/__pycache__",
-    "**/.git",
-    "**/node_modules",
-    "**/dist"
+    "__pycache__",
+    "node_modules",
+    "dist"
   ],
   "max_file_size_mb": 10.0,
   "max_depth": null,
@@ -72,13 +71,13 @@ Create `.llm-export-config.json` in your project root or home directory:
 **Pattern Format:**
 - **Simplified format:** Bare strings are treated as glob patterns
   ```json
-  "include_patterns": ["**/*.py", "**/*.js"]
+  "include_patterns": ["*.py", "*.js"]
   ```
 
 - **Explicit format:** Specify pattern type (glob or regex)
   ```json
   "include_patterns": [
-    {"pattern": "**/*.py", "type": "glob"},
+    {"pattern": "*.py", "type": "glob"},
     {"pattern": ".*\\.test\\.js$", "type": "regex"}
   ]
   ```
@@ -86,11 +85,22 @@ Create `.llm-export-config.json` in your project root or home directory:
 ### Pattern Syntax
 
 **Glob Patterns (default):**
-- `*.py` - Match any `.py` file in current directory
-- `**/*.py` - Match `.py` files recursively in all subdirectories
-- `src/**/*.js` - Match `.js` files under `src/` directory
-- `**/test_*.py` - Match files starting with `test_`
-- `**/__pycache__` - Match `__pycache__` directories anywhere
+
+Glob patterns are matched with Python's `PurePath.match()`, which is
+**right-anchored**: a slash-free pattern matches its target at *any* depth,
+including the project root. You almost never need a `**/` prefix.
+
+- `*.py` - Match any `.py` file at any depth (project root included)
+- `__pycache__` - Match `__pycache__` directories at any depth
+- `test_*.py` - Match files starting with `test_` at any depth
+- `src/**/*.js` - Match `.js` files anywhere below a `src/` directory
+- `**/*.py` - Also matches `.py` files, **but** the leading `**/` requires at
+  least one parent directory, so it silently **misses** root-level files such as
+  `setup.py`. Prefer the bare `*.py` form.
+
+> **Note:** hidden files and directories (any path segment starting with `.`,
+> e.g. `.git`, `.venv`) are already skipped unless `include_hidden` is `true`,
+> so they do not need to be listed in `exclude_patterns`.
 
 **Regex Patterns (opt-in):**
 - `.*\.test\.(js|ts)$` - Match `.test.js` and `.test.ts` files
@@ -106,8 +116,8 @@ Create `.llm-export-config.json` in your project root or home directory:
 ### Environment Variables
 
 ```bash
-export LLM_EXPORT_INCLUDE="**/*.py,**/*.js"
-export LLM_EXPORT_EXCLUDE="**/__pycache__,**/node_modules"
+export LLM_EXPORT_INCLUDE="*.py,*.js"
+export LLM_EXPORT_EXCLUDE="__pycache__,node_modules"
 export LLM_EXPORT_MAX_SIZE=5.0
 export LLM_EXPORT_MAX_DEPTH=3
 export LLM_EXPORT_INCLUDE_HIDDEN=true
@@ -167,11 +177,11 @@ Configuration:
 
 File Filtering (Pattern-Based):
   --include PATTERN           Include files matching glob pattern (repeatable)
-                              Example: --include '**/*.py'
+                              Example: --include '*.py'
   --include-regex PATTERN     Include files matching regex pattern (repeatable)
                               Example: --include-regex '.*\.test\.py$'
   --exclude PATTERN           Exclude files matching glob pattern (repeatable)
-                              Example: --exclude '**/__pycache__'
+                              Example: --exclude '__pycache__'
   --exclude-regex PATTERN     Exclude files matching regex pattern (repeatable)
                               Example: --exclude-regex '.*\.min\.js$'
   --max-size MB               Maximum file size in MB
@@ -222,15 +232,15 @@ python llm_export.py --preset "python+docs" my_project/
 
 ```bash
 # Include only Python files, exclude tests
-python llm_export.py --include "**/*.py" --exclude "**/*test*.py" --code-only src/
+python llm_export.py --include "*.py" --exclude "*test*.py" --code-only src/
 
 # Combine glob and regex patterns
-python llm_export.py --include "**/*.js" --exclude-regex ".*\.min\.js$" frontend/
+python llm_export.py --include "*.js" --exclude-regex ".*\.min\.js$" frontend/
 
 # Complex filtering with multiple patterns
 python llm_export.py \
-  --include "**/*.py" --include "**/*.pyx" \
-  --exclude "**/__pycache__" --exclude "**/.pytest_cache" \
+  --include "*.py" --include "*.pyx" \
+  --exclude "__pycache__" --exclude ".pytest_cache" \
   --exclude-regex ".*_pb2\.py$" \
   src/
 
@@ -267,8 +277,8 @@ python migrate_config.py old-config.json -f -o new-config.json
 ```
 
 **What Changed:**
-- `file_extensions` → `include_patterns` (e.g., `.py` becomes `**/*.py`)
-- `ignore_patterns` → `exclude_patterns` (e.g., `__pycache__` becomes `**/__pycache__`)
+- `file_extensions` → `include_patterns` (e.g., `.py` becomes `*.py`)
+- `ignore_patterns` → `exclude_patterns` (e.g., `__pycache__` stays `__pycache__`)
 - New support for regex patterns alongside glob patterns
 - More powerful pattern matching with explicit include/exclude semantics
 
@@ -283,10 +293,15 @@ python migrate_config.py old-config.json -f -o new-config.json
 **After (v2):**
 ```json
 {
-  "include_patterns": ["**/*.py", "**/*.js"],
-  "exclude_patterns": ["**/__pycache__", "**/node_modules"]
+  "include_patterns": ["*.py", "*.js"],
+  "exclude_patterns": ["__pycache__", "node_modules"]
 }
 ```
+
+> **Note:** `migrate_config.py` currently emits `**/`-prefixed patterns
+> (`**/*.py`, `**/__pycache__`). These work for nested paths but skip
+> root-level matches — strip the `**/` prefix after migrating (see
+> [Pattern Syntax](#pattern-syntax)).
 
 ## Output Examples
 

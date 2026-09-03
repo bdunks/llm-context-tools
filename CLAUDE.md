@@ -18,10 +18,10 @@ python llm_export.py --preset python my_project/
 python llm_export.py --structure-only my_project/
 
 # Export only code files with pattern matching
-python llm_export.py --code-only --include "**/*.py" --include "**/*.pyx" my_project/
+python llm_export.py --code-only --include "*.py" --include "*.pyx" my_project/
 
 # Exclude test files using regex
-python llm_export.py --include "**/*.py" --exclude-regex ".*_test\.py$" src/
+python llm_export.py --include "*.py" --exclude-regex ".*_test\.py$" src/
 
 # Chain multiple presets
 python llm_export.py --preset "python+docs" my_project/

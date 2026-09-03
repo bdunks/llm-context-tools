@@ -1,12 +1,11 @@
 {
   "include_patterns": [
-    "**/*.md",
-    "**/*.txt"
+    "*.md",
+    "*.txt"
   ],
   "exclude_patterns": [
-    "**/.git",
-    "**/node_modules",
-    "**/__pycache__"
+    "node_modules",
+    "__pycache__"
   ],
   "max_file_size_mb": 1.0,
   "include_hidden": false,

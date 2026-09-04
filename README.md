@@ -325,30 +325,6 @@ def helper_function():
 ```
 ```
 
-## Architecture
-
-Everything lives in the `llm_context/` package; `main.py` and `python -m llm_context`
-are thin entry points into `llm_context/cli.py`.
-
-- **`patterns.py`** — `Pattern` class + glob/regex matching (dependency leaf)
-- **`config.py`** — `ExportConfig` dataclass, `ConfigManager` (JSON file loading), `load_config()`
-- **`walk.py`** — `walk_project()` traversal with include/exclude filtering, the
-  built-in `DEFAULT_EXCLUDE_PATTERNS`, and the binary-file sniff
-- **`markdown.py`** — header / language / file-size formatting helpers
-- **`fs.py`** — safe file read/write + path validation
-- **`errors.py`** — `ContextExportError`
-- **`structure.py`** — `generate_tree()` (directory-structure section)
-- **`code.py`** — `render_code()` (code-files section)
-- **`document.py`** — `build_context()` — assembles the full document (the library entry point)
-- **`cli.py`** — argument parsing and `main()`
-
-**Key Data Flow:**
-1. Configuration loaded from the JSON config file, then overridden by CLI flags → `ExportConfig` object
-2. `walk_project()` traverses directories with pattern-based filtering
-3. Pattern matching uses `Pattern` objects (glob or regex)
-4. Files/directories yielded only if they pass the hidden, default-exclude, exclude, include, and binary checks
-5. Export functions format output as markdown
-
 ## Contributing
 
 1. Follow the existing code style and patterns

@@ -13,8 +13,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from llm_context import build_context, ExportConfig  # noqa: E402
-from llm_context.patterns import Pattern  # noqa: E402
+from llm_context import ExportConfig, build_context
+from llm_context.patterns import Pattern
 
 
 def _fixture(root: Path) -> None:
@@ -53,19 +53,29 @@ def test_cli_runs_and_selects_sections():
         base = [sys.executable, "-m", "llm_context", "-c", "/dev/null"]
 
         both = subprocess.run(
-            base + [str(root)], capture_output=True, text=True, cwd=REPO_ROOT, check=True
+            base + [str(root)],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            check=True,
         ).stdout
         assert "## Directory Structure" in both and "## Code Files" in both
 
         struct = subprocess.run(
             base + ["--structure", str(root)],
-            capture_output=True, text=True, cwd=REPO_ROOT, check=True,
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            check=True,
         ).stdout
         assert "## Directory Structure" in struct and "## Code Files" not in struct
 
         code = subprocess.run(
             base + ["--code", "--include", "*.py", str(root)],
-            capture_output=True, text=True, cwd=REPO_ROOT, check=True,
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            check=True,
         ).stdout
         assert "## Code Files" in code and "## Directory Structure" not in code
 

@@ -1,11 +1,11 @@
 """Library module -- render a directory tree as a nested Markdown list."""
 
-from pathlib import Path
-from typing import Optional, Generator
 import logging
+from collections.abc import Generator
+from pathlib import Path
 
-from .walk import walk_project
 from .config import ExportConfig
+from .walk import walk_project
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)
@@ -16,7 +16,7 @@ def generate_tree(
     config: ExportConfig,
     prefix: str = "",
     current_depth: int = 0,
-    base_path: Optional[Path] = None
+    base_path: Path | None = None,
 ) -> Generator[str, None, None]:
     """
     Generates a visual tree structure for a directory using unified traversal.
@@ -40,12 +40,7 @@ def generate_tree(
 
     try:
         # Use unified traversal to get all paths
-        paths = list(walk_project(
-            dir_path,
-            config,
-            current_depth,
-            base_path
-        ))
+        paths = list(walk_project(dir_path, config, current_depth, base_path))
 
         # Group paths by their depth relative to the starting directory
         for path in paths:

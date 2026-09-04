@@ -1,10 +1,7 @@
 """Library module -- the named preset catalog and preset-chain merging."""
 
-from typing import List
-
-from .patterns import Pattern
 from .config import ExportConfig
-
+from .patterns import Pattern
 
 # Preset configurations for common use cases (v2.0 - pattern-based)
 PRESET_CONFIGS = {
@@ -170,7 +167,7 @@ def merge_presets(*preset_names: str) -> ExportConfig:
     return merged_config
 
 
-def parse_preset_chain(preset_string: str) -> List[str]:
+def parse_preset_chain(preset_string: str) -> list[str]:
     """
     Parse a preset chain string into individual preset names.
 

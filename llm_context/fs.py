@@ -1,8 +1,7 @@
 """Library module -- safe filesystem reads, writes, and path validation."""
 
-from pathlib import Path
-from typing import List, Optional
 import logging
+from pathlib import Path
 
 from .errors import ContextExportError
 
@@ -10,7 +9,7 @@ from .errors import ContextExportError
 logger = logging.getLogger(__name__)
 
 
-def validate_paths(paths: List[str]) -> List[Path]:
+def validate_paths(paths: list[str]) -> list[Path]:
     """
     Validate and convert string paths to Path objects.
 
@@ -32,7 +31,7 @@ def validate_paths(paths: List[str]) -> List[Path]:
     return validated_paths
 
 
-def safe_read_file(file_path: Path) -> Optional[str]:
+def safe_read_file(file_path: Path) -> str | None:
     """
     Safely read a file with error handling.
 
@@ -43,16 +42,13 @@ def safe_read_file(file_path: Path) -> Optional[str]:
         File contents as string, or None if read failed
     """
     try:
-        return file_path.read_text(encoding='utf-8')
-    except (IOError, OSError, UnicodeDecodeError) as e:
+        return file_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
         logger.error(f"Error reading file {file_path}: {e}")
         return None
 
 
-def safe_write_output(
-    content: str,
-    output_path: Optional[Path] = None
-) -> bool:
+def safe_write_output(content: str, output_path: Path | None = None) -> bool:
     """
     Safely write content to file or stdout.
 
@@ -65,12 +61,12 @@ def safe_write_output(
     """
     try:
         if output_path:
-            output_path.write_text(content, encoding='utf-8')
+            output_path.write_text(content, encoding="utf-8")
             logger.info(f"Successfully wrote output to: {output_path}")
             return True
         else:
             print(content)
             return True
-    except (IOError, OSError) as e:
+    except OSError as e:
         logger.error(f"Error writing output: {e}")
         return False

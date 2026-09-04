@@ -1,11 +1,11 @@
 """Library module -- the ExportConfig dataclass and multi-source config loading."""
 
-import os
 import json
-from pathlib import Path
-from typing import Dict, Optional, Any, List
-from dataclasses import dataclass, field, asdict
 import logging
+import os
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
 
 from .patterns import Pattern, pattern_list_from_mixed
 
@@ -21,37 +21,39 @@ class ExportConfig:
     """
 
     # Pattern-based file filtering (v2.0+)
-    include_patterns: List[Pattern] = field(default_factory=list)
-    exclude_patterns: List[Pattern] = field(default_factory=list)
+    include_patterns: list[Pattern] = field(default_factory=list)
+    exclude_patterns: list[Pattern] = field(default_factory=list)
 
     # File processing settings
     max_file_size_mb: float = 10.0
 
     # Directory structure settings
     include_hidden: bool = False
-    max_depth: Optional[int] = None
+    max_depth: int | None = None
 
     # Content customization settings
-    context: Optional[str] = None
-    request: Optional[str] = None
+    context: str | None = None
+    request: str | None = None
 
     # Logging and verbosity
     verbose: bool = False
     log_level: str = "INFO"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert config to dictionary for JSON serialization."""
         result = {}
         for key, value in asdict(self).items():
             if key in ("include_patterns", "exclude_patterns"):
                 # Serialize Pattern objects
-                result[key] = [p.to_dict() if hasattr(p, 'to_dict') else p for p in value]
+                result[key] = [
+                    p.to_dict() if hasattr(p, "to_dict") else p for p in value
+                ]
             else:
                 result[key] = value
         return result
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "ExportConfig":
+    def from_dict(cls, data: dict[str, Any]) -> ExportConfig:
         """Create config from dictionary, supporting both v1 and v2 formats."""
         # Convert pattern lists (support both strings and dicts)
         if "include_patterns" in data:
@@ -99,12 +101,12 @@ class ConfigManager:
 
     def __init__(self):
         self.config = ExportConfig()
-        self._config_file_used: Optional[Path] = None
+        self._config_file_used: Path | None = None
 
     def load_config(
         self,
-        config_file: Optional[Path] = None,
-        search_dirs: Optional[List[Path]] = None,
+        config_file: Path | None = None,
+        search_dirs: list[Path] | None = None,
     ) -> ExportConfig:
         """
         Load configuration from file, environment, and defaults.
@@ -140,9 +142,7 @@ class ConfigManager:
 
         return self.config
 
-    def _find_config_file(
-        self, search_dirs: Optional[List[Path]] = None
-    ) -> Optional[Path]:
+    def _find_config_file(self, search_dirs: list[Path] | None = None) -> Path | None:
         """Find configuration file in search directories."""
         if search_dirs is None:
             search_dirs = [Path.cwd(), Path.home()]
@@ -167,7 +167,7 @@ class ConfigManager:
             self._config_file_used = config_path
             logger.info(f"Loaded configuration from: {config_path}")
 
-        except (json.JSONDecodeError, IOError) as e:
+        except (OSError, json.JSONDecodeError) as e:
             logger.warning(f"Failed to load config file {config_path}: {e}")
 
     def _load_from_environment(self) -> None:
@@ -196,7 +196,7 @@ class ConfigManager:
                 except (ValueError, TypeError) as e:
                     logger.warning(f"Failed to parse {env_var}={env_value}: {e}")
 
-    def _merge_config_data(self, data: Dict[str, Any]) -> None:
+    def _merge_config_data(self, data: dict[str, Any]) -> None:
         """Merge configuration data into existing config."""
         for key, value in data.items():
             if hasattr(self.config, key):
@@ -220,17 +220,17 @@ class ConfigManager:
             with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(config_dict, f, indent=2, sort_keys=True)
             logger.info(f"Saved configuration to: {config_path}")
-        except IOError as e:
+        except OSError as e:
             logger.error(f"Failed to save config to {config_path}: {e}")
 
     @staticmethod
-    def _parse_include_patterns(value: str) -> List[Pattern]:
+    def _parse_include_patterns(value: str) -> list[Pattern]:
         """Parse include patterns from comma-separated string."""
         pattern_strings = [p.strip() for p in value.split(",") if p.strip()]
         return [Pattern(pattern=p, type="glob") for p in pattern_strings]
 
     @staticmethod
-    def _parse_exclude_patterns(value: str) -> List[Pattern]:
+    def _parse_exclude_patterns(value: str) -> list[Pattern]:
         """Parse exclude patterns from comma-separated string."""
         pattern_strings = [p.strip() for p in value.split(",") if p.strip()]
         return [Pattern(pattern=p, type="glob") for p in pattern_strings]
@@ -241,20 +241,20 @@ class ConfigManager:
         return value.lower() in ("true", "1", "yes", "on")
 
     @staticmethod
-    def _parse_optional_int(value: str) -> Optional[int]:
+    def _parse_optional_int(value: str) -> int | None:
         """Parse optional integer from string."""
         if value.lower() in ("none", "null", ""):
             return None
         return int(value)
 
-    def get_config_file_used(self) -> Optional[Path]:
+    def get_config_file_used(self) -> Path | None:
         """Get the path of the config file that was loaded."""
         return self._config_file_used
 
 
 def load_config(
-    config_file: Optional[Path] = None,
-    search_dirs: Optional[List[Path]] = None,
+    config_file: Path | None = None,
+    search_dirs: list[Path] | None = None,
 ) -> ExportConfig:
     """Load an :class:`ExportConfig` from a file, environment, and defaults.
 

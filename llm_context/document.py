@@ -1,20 +1,19 @@
 """Library module -- assemble the full context document (structure + code sections)."""
 
+import logging
 import os
 from pathlib import Path
-from typing import List
-import logging
 
-from .markdown import create_markdown_header
-from .config import ExportConfig
-from .structure import generate_tree
 from .code import render_code
+from .config import ExportConfig
+from .markdown import create_markdown_header
+from .structure import generate_tree
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)
 
 
-def get_relative_paths(file_paths: List[Path]) -> List[Path]:
+def get_relative_paths(file_paths: list[Path]) -> list[Path]:
     """
     Convert absolute file paths to relative paths from their common parent.
 
@@ -55,10 +54,10 @@ def get_relative_paths(file_paths: List[Path]) -> List[Path]:
 
 
 def build_context(
-    paths: List[Path],
+    paths: list[Path],
     config: ExportConfig,
     include_structure: bool = True,
-    include_code: bool = True
+    include_code: bool = True,
 ) -> str:
     """
     Export both directory structure and code files in a unified format.

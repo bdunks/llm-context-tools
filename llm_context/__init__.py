@@ -9,14 +9,14 @@ Public API:
 
 __version__ = "2.0.0"
 
-from .errors import ContextExportError
 from .config import ExportConfig, load_config
 from .document import build_context
+from .errors import ContextExportError
 
 __all__ = [
-    "__version__",
     "ContextExportError",
     "ExportConfig",
-    "load_config",
+    "__version__",
     "build_context",
+    "load_config",
 ]

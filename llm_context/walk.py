@@ -1,10 +1,9 @@
 """Library module -- project traversal with pattern-based include/exclude filtering."""
 
-from __future__ import annotations
-
-from pathlib import Path
-from typing import List, Optional, Generator, TYPE_CHECKING
 import logging
+from collections.abc import Generator
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .patterns import matches_any
 
@@ -27,10 +26,10 @@ def is_hidden_file_or_dir(path: Path) -> bool:
     Returns:
         True if any part of the path is hidden (starts with '.')
     """
-    return any(part.startswith('.') for part in path.parts)
+    return any(part.startswith(".") for part in path.parts)
 
 
-def should_exclude_path(path: Path, config: "ExportConfig", base_path: Path) -> bool:
+def should_exclude_path(path: Path, config: ExportConfig, base_path: Path) -> bool:
     """Check if path should be excluded based on configuration.
 
     Args:
@@ -44,7 +43,7 @@ def should_exclude_path(path: Path, config: "ExportConfig", base_path: Path) -> 
     return matches_any(path, config.exclude_patterns, base_path)
 
 
-def should_include_path(path: Path, config: "ExportConfig", base_path: Path) -> bool:
+def should_include_path(path: Path, config: ExportConfig, base_path: Path) -> bool:
     """Check if path should be included based on configuration.
 
     Args:
@@ -61,7 +60,7 @@ def should_include_path(path: Path, config: "ExportConfig", base_path: Path) -> 
     return matches_any(path, config.include_patterns, base_path)
 
 
-def filter_hidden_items(items: List[Path], include_hidden: bool) -> List[Path]:
+def filter_hidden_items(items: list[Path], include_hidden: bool) -> list[Path]:
     """
     Filter out hidden files and directories if not configured to show them.
 
@@ -74,14 +73,14 @@ def filter_hidden_items(items: List[Path], include_hidden: bool) -> List[Path]:
     """
     if include_hidden:
         return items
-    return [item for item in items if not item.name.startswith('.')]
+    return [item for item in items if not item.name.startswith(".")]
 
 
 def walk_project(
     path: Path,
-    config: "ExportConfig",
+    config: ExportConfig,
     current_depth: int = 0,
-    base_path: Optional[Path] = None
+    base_path: Path | None = None,
 ) -> Generator[Path, None, None]:
     """
     Recursively walk a directory, yielding files and directories that match criteria.
@@ -123,9 +122,8 @@ def walk_project(
         return
 
     # For files, check if they should be included
-    if path.is_file():
-        if not should_include_path(path, config, base_path):
-            return  # File doesn't match any include pattern
+    if path.is_file() and not should_include_path(path, config, base_path):
+        return  # File doesn't match any include pattern
 
     # Yield the current path
     yield path
@@ -141,11 +139,6 @@ def walk_project(
 
             # Recursively walk each item
             for item in items:
-                yield from walk_project(
-                    item,
-                    config,
-                    current_depth + 1,
-                    base_path
-                )
+                yield from walk_project(item, config, current_depth + 1, base_path)
         except (PermissionError, OSError) as e:
             logger.warning(f"Could not access {path}: {e}")

@@ -1,24 +1,23 @@
 """Library module -- render source files into a single Markdown code document."""
 
-from pathlib import Path
-from typing import List
 import logging
+from pathlib import Path
 
-from .walk import walk_project
+from .config import ExportConfig
 from .fs import safe_read_file
 from .markdown import (
-    get_language_from_extension, create_markdown_header, format_file_size
+    create_markdown_header,
+    format_file_size,
+    get_language_from_extension,
 )
-from .config import ExportConfig
+from .walk import walk_project
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)
 
 
 def render_code(
-    paths: List[Path],
-    config: ExportConfig,
-    include_header: bool = True
+    paths: list[Path], config: ExportConfig, include_header: bool = True
 ) -> str:
     """
     Generate a single Markdown string from a list of file/directory paths.
@@ -33,7 +32,11 @@ def render_code(
     """
     markdown_parts = []
 
-    pattern_summary = f"{len(config.include_patterns)} include patterns" if config.include_patterns else "all files"
+    pattern_summary = (
+        f"{len(config.include_patterns)} include patterns"
+        if config.include_patterns
+        else "all files"
+    )
     logger.info(f"Searching for files matching {pattern_summary} in: {paths}")
 
     # Find all matching files using walk_project with pattern-based filtering

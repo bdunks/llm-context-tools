@@ -8,7 +8,6 @@ for flexible file inclusion/exclusion.
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
 
 
 @dataclass
@@ -19,9 +18,10 @@ class Pattern:
         pattern: The pattern string (glob or regex syntax)
         type: Pattern type - "glob" (default) or "regex"
     """
+
     pattern: str
     type: str = "glob"
-    _compiled_regex: Optional[re.Pattern] = field(default=None, init=False, repr=False)
+    _compiled_regex: re.Pattern | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self):
         """Validate pattern type and pre-compile regex patterns."""
@@ -38,7 +38,9 @@ class Pattern:
             except Exception as e:
                 raise ValueError(f"Invalid glob pattern '{self.pattern}': {e}")
         else:
-            raise ValueError(f"Unknown pattern type: {self.type}. Must be 'glob' or 'regex'")
+            raise ValueError(
+                f"Unknown pattern type: {self.type}. Must be 'glob' or 'regex'"
+            )
 
     def matches(self, path: Path, base_path: Path) -> bool:
         """Check if the given path matches this pattern.
@@ -60,13 +62,10 @@ class Pattern:
 
     def to_dict(self) -> dict:
         """Convert pattern to dictionary for serialization."""
-        return {
-            "pattern": self.pattern,
-            "type": self.type
-        }
+        return {"pattern": self.pattern, "type": self.type}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Pattern":
+    def from_dict(cls, data: dict) -> Pattern:
         """Create Pattern from dictionary.
 
         Args:
@@ -78,10 +77,7 @@ class Pattern:
         if isinstance(data, str):
             # Support simplified format: bare strings are treated as glob patterns
             return cls(pattern=data, type="glob")
-        return cls(
-            pattern=data["pattern"],
-            type=data.get("type", "glob")
-        )
+        return cls(pattern=data["pattern"], type=data.get("type", "glob"))
 
 
 def matches_glob(pattern: str, path: Path, base_path: Path) -> bool:
@@ -122,8 +118,9 @@ def matches_glob(pattern: str, path: Path, base_path: Path) -> bool:
         return False
 
 
-def matches_regex(pattern: str, path: Path, base_path: Path,
-                  compiled: Optional[re.Pattern] = None) -> bool:
+def matches_regex(
+    pattern: str, path: Path, base_path: Path, compiled: re.Pattern | None = None
+) -> bool:
     """Check if path matches regex pattern.
 
     Regex patterns are matched against the relative path string (using forward
@@ -162,7 +159,7 @@ def matches_regex(pattern: str, path: Path, base_path: Path,
         return False
 
 
-def matches_any(path: Path, patterns: List[Pattern], base_path: Path) -> bool:
+def matches_any(path: Path, patterns: list[Pattern], base_path: Path) -> bool:
     """Check if path matches any pattern in the list.
 
     Args:
@@ -176,7 +173,9 @@ def matches_any(path: Path, patterns: List[Pattern], base_path: Path) -> bool:
     return any(p.matches(path, base_path) for p in patterns)
 
 
-def pattern_list_from_strings(patterns: List[str], pattern_type: str = "glob") -> List[Pattern]:
+def pattern_list_from_strings(
+    patterns: list[str], pattern_type: str = "glob"
+) -> list[Pattern]:
     """Convert a list of pattern strings to Pattern objects.
 
     Convenience function for creating pattern lists.
@@ -196,7 +195,7 @@ def pattern_list_from_strings(patterns: List[str], pattern_type: str = "glob") -
     return [Pattern(pattern=p, type=pattern_type) for p in patterns]
 
 
-def pattern_list_from_mixed(data: List) -> List[Pattern]:
+def pattern_list_from_mixed(data: list) -> list[Pattern]:
     """Convert mixed list of strings and dicts to Pattern objects.
 
     Supports both simplified format (bare strings) and explicit format (dicts).
@@ -224,5 +223,7 @@ def pattern_list_from_mixed(data: List) -> List[Pattern]:
         elif isinstance(item, Pattern):
             result.append(item)
         else:
-            raise ValueError(f"Invalid pattern data: {item}. Must be string, dict, or Pattern")
+            raise ValueError(
+                f"Invalid pattern data: {item}. Must be string, dict, or Pattern"
+            )
     return result

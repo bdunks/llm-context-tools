@@ -4,17 +4,17 @@ This module provides the CLI. For programmatic use, import ``build_context``
 (and ``ExportConfig`` / ``load_config``) from the package root instead.
 """
 
-import sys
 import argparse
-from pathlib import Path
 import logging
+import sys
+from pathlib import Path
 
+from .config import ConfigManager, ExportConfig
+from .document import build_context
 from .errors import ContextExportError
 from .fs import safe_write_output, validate_paths
-from .config import ConfigManager, ExportConfig
-from .presets import PRESET_CONFIGS, merge_presets, parse_preset_chain
 from .patterns import Pattern
-from .document import build_context
+from .presets import PRESET_CONFIGS, merge_presets, parse_preset_chain
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)
@@ -28,9 +28,7 @@ def _setup_logging(verbose: bool = False) -> None:
     """
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
-        level=level,
-        format='%(levelname)s: %(message)s',
-        stream=sys.stderr
+        level=level, format="%(levelname)s: %(message)s", stream=sys.stderr
     )
     logging.getLogger("llm_context").setLevel(level)
 
@@ -67,7 +65,9 @@ def resolve_config(args: argparse.Namespace) -> ExportConfig:
             logger.info(f"Using preset configuration: {preset_names[0]}")
         else:
             config = merge_presets(*preset_names)
-            logger.info(f"Using merged preset configurations: {' + '.join(preset_names)}")
+            logger.info(
+                f"Using merged preset configurations: {' + '.join(preset_names)}"
+            )
     else:
         # 2. Load from file or environment
         config_file = Path(args.config) if args.config else None
@@ -76,19 +76,19 @@ def resolve_config(args: argparse.Namespace) -> ExportConfig:
     # 3. Override with command-line arguments
 
     # Pattern-based filtering (v2.0+)
-    if hasattr(args, 'include') and args.include:
+    if hasattr(args, "include") and args.include:
         for pattern_str in args.include:
             config.include_patterns.append(Pattern(pattern=pattern_str, type="glob"))
 
-    if hasattr(args, 'include_regex') and args.include_regex:
+    if hasattr(args, "include_regex") and args.include_regex:
         for pattern_str in args.include_regex:
             config.include_patterns.append(Pattern(pattern=pattern_str, type="regex"))
 
-    if hasattr(args, 'exclude') and args.exclude:
+    if hasattr(args, "exclude") and args.exclude:
         for pattern_str in args.exclude:
             config.exclude_patterns.append(Pattern(pattern=pattern_str, type="glob"))
 
-    if hasattr(args, 'exclude_regex') and args.exclude_regex:
+    if hasattr(args, "exclude_regex") and args.exclude_regex:
         for pattern_str in args.exclude_regex:
             config.exclude_patterns.append(Pattern(pattern=pattern_str, type="regex"))
 
@@ -123,112 +123,99 @@ def main() -> None:
         for Large Language Model consumption. Supports configurable filtering and
         preset configurations for different languages.
         """,
-        formatter_class=argparse.RawTextHelpFormatter
+        formatter_class=argparse.RawTextHelpFormatter,
     )
 
     # Positional arguments
     parser.add_argument(
-        'paths',
-        nargs='*',
-        help="List of files or directories to process."
+        "paths", nargs="*", help="List of files or directories to process."
     )
 
     # Section selection
-    mode_group = parser.add_argument_group('Export Sections')
+    mode_group = parser.add_argument_group("Export Sections")
     mode_group.add_argument(
-        '--structure',
-        action='store_true',
+        "--structure",
+        action="store_true",
         help="Include the directory-structure section.\n"
-             "Omit both --structure and --code to emit both sections."
+        "Omit both --structure and --code to emit both sections.",
     )
     mode_group.add_argument(
-        '--code',
-        action='store_true',
+        "--code",
+        action="store_true",
         help="Include the code-files section.\n"
-             "Omit both --structure and --code to emit both sections."
+        "Omit both --structure and --code to emit both sections.",
     )
 
     # Output options
-    output_group = parser.add_argument_group('Output Options')
+    output_group = parser.add_argument_group("Output Options")
     output_group.add_argument(
-        '-o', '--output',
+        "-o",
+        "--output",
         type=str,
-        help="Output file path. If not provided, prints to stdout."
+        help="Output file path. If not provided, prints to stdout.",
     )
 
     # Configuration options
-    config_group = parser.add_argument_group('Configuration')
+    config_group = parser.add_argument_group("Configuration")
     config_group.add_argument(
-        '-c', '--config',
-        type=str,
-        help="Path to configuration file."
+        "-c", "--config", type=str, help="Path to configuration file."
     )
     config_group.add_argument(
-        '--preset',
+        "--preset",
         type=str,
-        help="Use a preset configuration. Supports chaining with '+' or ',' (e.g., 'python+docs' or 'web,javascript')."
+        help="Use a preset configuration. Supports chaining with '+' or ',' (e.g., 'python+docs' or 'web,javascript').",
     )
     config_group.add_argument(
-        '--save-config',
-        type=str,
-        help="Save current configuration to specified file."
+        "--save-config", type=str, help="Save current configuration to specified file."
     )
 
     # File filtering options (v2.0 - pattern-based)
-    filter_group = parser.add_argument_group('File Filtering')
+    filter_group = parser.add_argument_group("File Filtering")
     filter_group.add_argument(
-        '--include',
-        action='append',
-        help="Include files matching glob pattern (can be specified multiple times). Example: --include '**/*.py'"
+        "--include",
+        action="append",
+        help="Include files matching glob pattern (can be specified multiple times). Example: --include '**/*.py'",
     )
     filter_group.add_argument(
-        '--include-regex',
-        action='append',
-        help="Include files matching regex pattern (can be specified multiple times). Example: --include-regex '.*\\.test\\.py$'"
+        "--include-regex",
+        action="append",
+        help="Include files matching regex pattern (can be specified multiple times). Example: --include-regex '.*\\.test\\.py$'",
     )
     filter_group.add_argument(
-        '--exclude',
-        action='append',
-        help="Exclude files matching glob pattern (can be specified multiple times). Example: --exclude '**/__pycache__'"
+        "--exclude",
+        action="append",
+        help="Exclude files matching glob pattern (can be specified multiple times). Example: --exclude '**/__pycache__'",
     )
     filter_group.add_argument(
-        '--exclude-regex',
-        action='append',
-        help="Exclude files matching regex pattern (can be specified multiple times). Example: --exclude-regex '.*\\.min\\.js$'"
+        "--exclude-regex",
+        action="append",
+        help="Exclude files matching regex pattern (can be specified multiple times). Example: --exclude-regex '.*\\.min\\.js$'",
+    )
+    filter_group.add_argument("--max-size", type=float, help="Maximum file size in MB.")
+    filter_group.add_argument(
+        "--max-depth", type=int, help="Maximum directory depth to traverse."
     )
     filter_group.add_argument(
-        '--max-size',
-        type=float,
-        help="Maximum file size in MB."
+        "--include-hidden",
+        action="store_true",
+        help="Include hidden files and directories (starting with '.').",
     )
     filter_group.add_argument(
-        '--max-depth',
-        type=int,
-        help="Maximum directory depth to traverse."
-    )
-    filter_group.add_argument(
-        '--include-hidden',
-        action='store_true',
-        help="Include hidden files and directories (starting with '.')."
-    )
-    filter_group.add_argument(
-        '--log-level',
+        "--log-level",
         type=str,
-        choices=['DEBUG', 'INFO', 'WARNING', 'ERROR'],
-        help="Set logging level (DEBUG, INFO, WARNING, ERROR)."
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="Set logging level (DEBUG, INFO, WARNING, ERROR).",
     )
 
     # Utility options
-    util_group = parser.add_argument_group('Utility Options')
+    util_group = parser.add_argument_group("Utility Options")
     util_group.add_argument(
-        '-v', '--verbose',
-        action='store_true',
-        help="Enable verbose logging."
+        "-v", "--verbose", action="store_true", help="Enable verbose logging."
     )
     util_group.add_argument(
-        '--list-presets',
-        action='store_true',
-        help="List available preset configurations and exit."
+        "--list-presets",
+        action="store_true",
+        help="List available preset configurations and exit.",
     )
 
     args = parser.parse_args()
@@ -278,10 +265,7 @@ def main() -> None:
     try:
         # Generate markdown content
         content = build_context(
-            validated_paths,
-            config,
-            include_structure,
-            include_code
+            validated_paths, config, include_structure, include_code
         )
 
         if not content:
@@ -304,6 +288,7 @@ def main() -> None:
         logger.error(f"Unexpected error: {e}")
         if config.verbose:
             import traceback
+
             traceback.print_exc()
         sys.exit(1)
 

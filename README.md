@@ -163,7 +163,7 @@ usage: llm-context [-h] [--structure] [--code] [-o OUTPUT]
                    [--include PATTERN] [--include-regex PATTERN]
                    [--exclude PATTERN] [--exclude-regex PATTERN]
                    [--max-size MAX_SIZE] [--max-depth MAX_DEPTH]
-                   [--include-hidden] [--log-level LEVEL]
+                   [--include-hidden]
                    [-v]
                    paths [paths ...]
 
@@ -191,7 +191,6 @@ File Filtering (Pattern-Based):
   --max-size MB               Maximum file size in MB
   --max-depth N               Maximum directory depth
   --include-hidden            Include hidden files (starting with '.')
-  --log-level LEVEL           Set logging level (DEBUG, INFO, WARNING, ERROR)
 
 Utility Options:
   -v, --verbose         Enable verbose logging

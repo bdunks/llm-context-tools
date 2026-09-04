@@ -38,6 +38,5 @@
   "max_depth": 5,
   "context": "You are a senior software architect and code reviewer with expertise across multiple programming languages and paradigms. Your task is to conduct a comprehensive analysis of this large, multi-language codebase. Focus on architectural patterns, code quality, cross-module dependencies, scalability concerns, and maintainability across the entire system. Pay attention to language-specific best practices while maintaining a holistic view of the overall system design.",
   "request": "Based on the large codebase provided above, perform the following actions:\n\n1. Analyze the overall architecture and identify potential design patterns, architectural anti-patterns, and opportunities for improved modularity and separation of concerns.\n2. Review code quality across all languages for consistency, maintainability, and adherence to each language's best practices and idioms.\n3. Identify performance bottlenecks, scalability issues, and resource utilization problems that could impact system performance at scale.\n4. Examine inter-module dependencies, coupling between components, and suggest improvements for better testability and maintainability.\n5. Check for security vulnerabilities, code smells, and technical debt that could impact long-term project health.\n6. Provide a comprehensive analysis in markdown format that includes prioritized recommendations for system-wide improvements and refactoring opportunities.",
-  "verbose": true,
-  "log_level": "DEBUG"
+  "verbose": true
 }

@@ -10,6 +10,5 @@
   "max_file_size_mb": 1.0,
   "include_hidden": false,
   "max_depth": 3,
-  "verbose": false,
-  "log_level": "WARNING"
+  "verbose": false
 }

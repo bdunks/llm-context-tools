@@ -27,6 +27,5 @@
   "max_depth": null,
   "context": "<INSERT MANUAL CONTEXT>",
   "request": "Execute code review and generate task list.",
-  "verbose": false,
-  "log_level": "INFO"
+  "verbose": false
 }

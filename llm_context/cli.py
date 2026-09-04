@@ -77,8 +77,6 @@ def resolve_config(args: argparse.Namespace) -> ExportConfig:
         config.max_depth = args.max_depth
     if args.include_hidden:
         config.include_hidden = True
-    if args.log_level:
-        config.log_level = args.log_level
     if args.verbose:
         config.verbose = True
 
@@ -173,13 +171,6 @@ def main() -> None:
         action="store_true",
         help="Include hidden files and directories (starting with '.').",
     )
-    filter_group.add_argument(
-        "--log-level",
-        type=str,
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        help="Set logging level (DEBUG, INFO, WARNING, ERROR).",
-    )
-
     # Utility options
     util_group = parser.add_argument_group("Utility Options")
     util_group.add_argument(

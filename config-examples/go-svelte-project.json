@@ -34,6 +34,5 @@
   "max_file_size_mb": 2.0,
   "include_hidden": false,
   "max_depth": 10,
-  "verbose": false,
-  "log_level": "INFO"
+  "verbose": false
 }

@@ -36,7 +36,6 @@ class ExportConfig:
 
     # Logging and verbosity
     verbose: bool = False
-    log_level: str = "INFO"
 
     def to_dict(self) -> dict[str, Any]:
         """Convert config to dictionary for JSON serialization."""

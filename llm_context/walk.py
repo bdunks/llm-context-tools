@@ -3,12 +3,9 @@
 import logging
 from collections.abc import Generator
 from pathlib import Path
-from typing import TYPE_CHECKING
 
+from .config import ExportConfig
 from .patterns import matches_any
-
-if TYPE_CHECKING:
-    from .config import ExportConfig
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)

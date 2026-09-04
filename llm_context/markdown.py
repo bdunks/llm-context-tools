@@ -93,6 +93,7 @@ def create_markdown_header(title: str, description: str = "") -> str:
     if description:
         header += f"{description}\n\n"
 
-    header += f"*Generated on {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}*\n\n"
+    generated_at = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    header += f"*Generated on {generated_at}*\n\n"
 
     return header

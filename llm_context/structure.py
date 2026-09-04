@@ -66,6 +66,6 @@ def generate_tree(
                 # Path is not relative to dir_path, skip it
                 continue
 
-    except Exception as e:
+    except OSError as e:
         yield f"{prefix}- [Error: {e}]"
         logger.error(f"Error generating tree for {dir_path}: {e}")

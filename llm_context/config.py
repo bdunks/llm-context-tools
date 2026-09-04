@@ -5,7 +5,7 @@ import logging
 import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from .patterns import Pattern, pattern_list_from_mixed
 
@@ -53,7 +53,7 @@ class ExportConfig:
         return result
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ExportConfig:
+    def from_dict(cls, data: dict[str, Any]) -> "ExportConfig":
         """Create config from dictionary, supporting both v1 and v2 formats."""
         # Convert pattern lists (support both strings and dicts)
         if "include_patterns" in data:
@@ -93,7 +93,7 @@ class ExportConfig:
 class ConfigManager:
     """Manages configuration loading and merging from multiple sources."""
 
-    DEFAULT_CONFIG_NAMES = [
+    DEFAULT_CONFIG_NAMES: ClassVar[list[str]] = [
         ".llm-context-config.json",
         "llm-context-config.json",
         ".export-config.json",

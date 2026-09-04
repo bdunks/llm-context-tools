@@ -284,7 +284,7 @@ def main() -> None:
     except ContextExportError as e:
         logger.error(f"Export error: {e}")
         sys.exit(1)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - top-level CLI guard: log and exit non-zero
         logger.error(f"Unexpected error: {e}")
         if config.verbose:
             import traceback

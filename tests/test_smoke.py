@@ -80,7 +80,11 @@ def test_cli_runs_and_selects_sections():
         assert "## Code Files" in code and "## Directory Structure" not in code
 
         missing = subprocess.run(
-            base + [str(root / "nope")], capture_output=True, text=True, cwd=REPO_ROOT
+            base + [str(root / "nope")],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            check=False,
         )
         assert missing.returncode == 1
 

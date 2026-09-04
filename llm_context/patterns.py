@@ -29,14 +29,14 @@ class Pattern:
             try:
                 self._compiled_regex = re.compile(self.pattern)
             except re.error as e:
-                raise ValueError(f"Invalid regex pattern '{self.pattern}': {e}")
+                raise ValueError(f"Invalid regex pattern '{self.pattern}': {e}") from e
         elif self.type == "glob":
             # Validate glob pattern by testing it (pathlib will raise on invalid syntax)
             try:
                 # Test pattern against a dummy path to validate syntax
                 Path("test.txt").match(self.pattern)
-            except Exception as e:
-                raise ValueError(f"Invalid glob pattern '{self.pattern}': {e}")
+            except ValueError as e:
+                raise ValueError(f"Invalid glob pattern '{self.pattern}': {e}") from e
         else:
             raise ValueError(
                 f"Unknown pattern type: {self.type}. Must be 'glob' or 'regex'"
@@ -65,7 +65,7 @@ class Pattern:
         return {"pattern": self.pattern, "type": self.type}
 
     @classmethod
-    def from_dict(cls, data: dict) -> Pattern:
+    def from_dict(cls, data: dict) -> "Pattern":
         """Create Pattern from dictionary.
 
         Args:
@@ -223,7 +223,7 @@ def pattern_list_from_mixed(data: list) -> list[Pattern]:
         elif isinstance(item, Pattern):
             result.append(item)
         else:
-            raise ValueError(
-                f"Invalid pattern data: {item}. Must be string, dict, or Pattern"
+            raise TypeError(
+                f"Invalid pattern data: {item!r}. Must be string, dict, or Pattern"
             )
     return result

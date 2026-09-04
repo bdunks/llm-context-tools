@@ -40,7 +40,8 @@ Dependency order (leaf → root), which is also the acyclic import order:
 - **`fs.py`** - `safe_read_file()`, `safe_write_output()`, `validate_paths()`.
 - **`walk.py`** - `walk_project()` unified traversal + `should_include_path()` /
   `should_exclude_path()` / `is_hidden_file_or_dir()` / `filter_hidden_items()`.
-  Imports `patterns` at top level; the `ExportConfig` reference is `TYPE_CHECKING`-only.
+  Imports `patterns` and `config` at top level (no cycle: `config` imports only
+  `patterns`).
 - **`structure.py`** - `generate_tree()` generator (directory-structure section).
 - **`code.py`** - `render_code()` (code-files section).
 - **`document.py`** - `build_context()` assembles the whole document; the library

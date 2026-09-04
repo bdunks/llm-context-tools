@@ -120,4 +120,7 @@ cp config-examples/python-project.json .llm-context-config.json
 $EDITOR .llm-context-config.json
 ```
 
-For detailed configuration options, environment variables, preset chaining, and priority order, see the main [README.md](../README.md).
+These files predate the built-in default excludes, so many of their
+`exclude_patterns` entries (`node_modules`, `__pycache__`, `dist`, `_build`, …)
+are now redundant but harmless. For detailed configuration options and priority
+order, see the main [README.md](../README.md).

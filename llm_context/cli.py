@@ -14,7 +14,6 @@ from .document import build_context
 from .errors import ContextExportError
 from .fs import safe_write_output, validate_paths
 from .patterns import Pattern
-from .presets import PRESET_CONFIGS, merge_presets, parse_preset_chain
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)
@@ -35,7 +34,7 @@ def _setup_logging(verbose: bool = False) -> None:
 
 def resolve_config(args: argparse.Namespace) -> ExportConfig:
     """
-    Load, merge, and override configuration from all sources.
+    Load configuration from the config file and apply command-line overrides.
 
     Args:
         args: Parsed command-line arguments
@@ -48,32 +47,11 @@ def resolve_config(args: argparse.Namespace) -> ExportConfig:
     """
     config_manager = ConfigManager()
 
-    # 1. Load from preset if provided
-    if args.preset:
-        preset_names = parse_preset_chain(args.preset)
+    # 1. Load from config file (explicit --config, else auto-discovered)
+    config_file = Path(args.config) if args.config else None
+    config = config_manager.load_config(config_file)
 
-        # Validate all preset names
-        invalid_presets = [name for name in preset_names if name not in PRESET_CONFIGS]
-        if invalid_presets:
-            raise ContextExportError(
-                f"Invalid preset names: {', '.join(invalid_presets)}. "
-                f"Available presets: {', '.join(PRESET_CONFIGS.keys())}"
-            )
-
-        if len(preset_names) == 1:
-            config = PRESET_CONFIGS[preset_names[0]]
-            logger.info(f"Using preset configuration: {preset_names[0]}")
-        else:
-            config = merge_presets(*preset_names)
-            logger.info(
-                f"Using merged preset configurations: {' + '.join(preset_names)}"
-            )
-    else:
-        # 2. Load from file or environment
-        config_file = Path(args.config) if args.config else None
-        config = config_manager.load_config(config_file)
-
-    # 3. Override with command-line arguments
+    # 2. Override with command-line arguments
 
     # Pattern-based filtering (v2.0+)
     if hasattr(args, "include") and args.include:
@@ -104,7 +82,7 @@ def resolve_config(args: argparse.Namespace) -> ExportConfig:
     if args.verbose:
         config.verbose = True
 
-    # 4. Save config if requested
+    # 3. Save config if requested
     if args.save_config:
         config_manager.save_config(Path(args.save_config), config)
         logger.info(f"Configuration saved to: {args.save_config}")
@@ -120,8 +98,8 @@ def main() -> None:
         LLM Context Export Tool
 
         Export directory structures and/or code files to markdown format optimized
-        for Large Language Model consumption. Supports configurable filtering and
-        preset configurations for different languages.
+        for Large Language Model consumption. Filtering is configured with a JSON
+        config file and/or pattern-based command-line flags.
         """,
         formatter_class=argparse.RawTextHelpFormatter,
     )
@@ -159,11 +137,6 @@ def main() -> None:
     config_group = parser.add_argument_group("Configuration")
     config_group.add_argument(
         "-c", "--config", type=str, help="Path to configuration file."
-    )
-    config_group.add_argument(
-        "--preset",
-        type=str,
-        help="Use a preset configuration. Supports chaining with '+' or ',' (e.g., 'python+docs' or 'web,javascript').",
     )
     config_group.add_argument(
         "--save-config", type=str, help="Save current configuration to specified file."
@@ -212,24 +185,10 @@ def main() -> None:
     util_group.add_argument(
         "-v", "--verbose", action="store_true", help="Enable verbose logging."
     )
-    util_group.add_argument(
-        "--list-presets",
-        action="store_true",
-        help="List available preset configurations and exit.",
-    )
 
     args = parser.parse_args()
 
-    # Handle list presets
-    if args.list_presets:
-        print("Available preset configurations:")
-        for name, preset in PRESET_CONFIGS.items():
-            # Show include patterns instead of file_extensions
-            patterns = [p.pattern for p in preset.include_patterns]
-            print(f"  {name}: {', '.join(sorted(patterns))}")
-        sys.exit(0)
-
-    # Validate that paths are provided when not listing presets
+    # Validate that paths are provided
     if not args.paths:
         parser.error("the following arguments are required: paths")
 

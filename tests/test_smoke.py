@@ -46,6 +46,25 @@ def test_build_context_library_api():
         assert "notes.md" not in out  # not matched by include patterns
 
 
+def test_default_excludes_and_binary_sniff_apply_without_config():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "src").mkdir()
+        (root / "node_modules" / "left-pad").mkdir(parents=True)
+        (root / "src" / "app.py").write_text("print('hi')\n")
+        (root / "node_modules" / "left-pad" / "index.js").write_text("module.exports\n")
+        (root / "src" / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00binary")
+
+        # No include patterns -> "everything that is text", minus default excludes.
+        config = ExportConfig()
+        out = build_context([root], config, include_structure=True, include_code=True)
+
+        assert "app.py" in out
+        assert "node_modules" not in out
+        assert "index.js" not in out
+        assert "logo.png" not in out  # binary: skipped from tree and code alike
+
+
 def test_cli_runs_and_selects_sections():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)

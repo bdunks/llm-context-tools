@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
@@ -109,13 +108,12 @@ class ConfigManager:
         search_dirs: list[Path] | None = None,
     ) -> ExportConfig:
         """
-        Load configuration from file, environment, and defaults.
+        Load configuration from a file and defaults.
 
         Priority (highest to lowest):
         1. Explicitly provided config file
         2. Config file found in search directories
-        3. Environment variables
-        4. Default values
+        3. Default values
 
         Args:
             config_file: Explicit config file path
@@ -136,9 +134,6 @@ class ConfigManager:
 
         if config_path:
             self._load_from_file(config_path)
-
-        # Override with environment variables
-        self._load_from_environment()
 
         return self.config
 
@@ -170,32 +165,6 @@ class ConfigManager:
         except (OSError, json.JSONDecodeError) as e:
             logger.warning(f"Failed to load config file {config_path}: {e}")
 
-    def _load_from_environment(self) -> None:
-        """Load configuration from environment variables."""
-        env_mappings = {
-            "LLM_CONTEXT_INCLUDE": ("include_patterns", self._parse_include_patterns),
-            "LLM_CONTEXT_EXCLUDE": ("exclude_patterns", self._parse_exclude_patterns),
-            "LLM_CONTEXT_MAX_SIZE": ("max_file_size_mb", float),
-            "LLM_CONTEXT_VERBOSE": ("verbose", self._parse_bool),
-            "LLM_CONTEXT_LOG_LEVEL": ("log_level", str),
-            "LLM_CONTEXT_INCLUDE_HIDDEN": ("include_hidden", self._parse_bool),
-            "LLM_CONTEXT_MAX_DEPTH": ("max_depth", self._parse_optional_int),
-        }
-
-        for env_var, (attr_name, parser) in env_mappings.items():
-            env_value = os.getenv(env_var)
-            if env_value is not None:
-                try:
-                    parsed_value = parser(env_value)
-                    if attr_name in ("include_patterns", "exclude_patterns"):
-                        # Extend existing patterns instead of replacing
-                        getattr(self.config, attr_name).extend(parsed_value)
-                    else:
-                        setattr(self.config, attr_name, parsed_value)
-                    logger.debug(f"Set {attr_name} from environment: {parsed_value}")
-                except (ValueError, TypeError) as e:
-                    logger.warning(f"Failed to parse {env_var}={env_value}: {e}")
-
     def _merge_config_data(self, data: dict[str, Any]) -> None:
         """Merge configuration data into existing config."""
         for key, value in data.items():
@@ -223,30 +192,6 @@ class ConfigManager:
         except OSError as e:
             logger.error(f"Failed to save config to {config_path}: {e}")
 
-    @staticmethod
-    def _parse_include_patterns(value: str) -> list[Pattern]:
-        """Parse include patterns from comma-separated string."""
-        pattern_strings = [p.strip() for p in value.split(",") if p.strip()]
-        return [Pattern(pattern=p, type="glob") for p in pattern_strings]
-
-    @staticmethod
-    def _parse_exclude_patterns(value: str) -> list[Pattern]:
-        """Parse exclude patterns from comma-separated string."""
-        pattern_strings = [p.strip() for p in value.split(",") if p.strip()]
-        return [Pattern(pattern=p, type="glob") for p in pattern_strings]
-
-    @staticmethod
-    def _parse_bool(value: str) -> bool:
-        """Parse boolean from string."""
-        return value.lower() in ("true", "1", "yes", "on")
-
-    @staticmethod
-    def _parse_optional_int(value: str) -> int | None:
-        """Parse optional integer from string."""
-        if value.lower() in ("none", "null", ""):
-            return None
-        return int(value)
-
     def get_config_file_used(self) -> Path | None:
         """Get the path of the config file that was loaded."""
         return self._config_file_used
@@ -256,7 +201,7 @@ def load_config(
     config_file: Path | None = None,
     search_dirs: list[Path] | None = None,
 ) -> ExportConfig:
-    """Load an :class:`ExportConfig` from a file, environment, and defaults.
+    """Load an :class:`ExportConfig` from a file and defaults.
 
     Thin convenience wrapper around :class:`ConfigManager` for programmatic use.
     """

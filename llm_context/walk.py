@@ -5,10 +5,96 @@ from collections.abc import Generator
 from pathlib import Path
 
 from .config import ExportConfig
-from .patterns import matches_any
+from .patterns import Pattern, matches_any
 
 # Module-level logger - does not configure root logger
 logger = logging.getLogger(__name__)
+
+# Dependency, build, cache, and tooling directories that are noise in an LLM
+# context export. These are ALWAYS excluded, on top of whatever the config or
+# command line specify; they are not serialized into saved configs. Many are
+# hidden and thus already skipped unless --include-hidden is set, but listing
+# them here keeps them out even in that case.
+_DEFAULT_EXCLUDE_GLOBS = (
+    # package / dependency directories
+    "node_modules",
+    "bower_components",
+    "jspm_packages",
+    "vendor",
+    "deps",
+    ".venv",
+    "venv",
+    "env",
+    "virtualenv",
+    ".bundle",
+    # python tooling / caches
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".nox",
+    ".eggs",
+    "*.egg-info",
+    # build / output directories
+    "dist",
+    "build",
+    "_build",
+    "out",
+    "target",
+    "bin",
+    "obj",
+    ".next",
+    ".nuxt",
+    ".svelte-kit",
+    ".output",
+    "_site",
+    # test / coverage artifacts
+    "coverage",
+    "htmlcov",
+    ".nyc_output",
+    # tooling caches / state
+    ".cache",
+    ".gradle",
+    ".terraform",
+    ".parcel-cache",
+    ".turbo",
+    # version control
+    ".git",
+    ".hg",
+    ".svn",
+    # editor / OS cruft
+    ".idea",
+    ".vs",
+    ".DS_Store",
+    "Thumbs.db",
+    # transient files
+    "*.log",
+    "*.tmp",
+)
+
+DEFAULT_EXCLUDE_PATTERNS: list[Pattern] = [
+    Pattern(glob, "glob") for glob in _DEFAULT_EXCLUDE_GLOBS
+]
+
+# How many bytes to sample when deciding whether a file is text or binary.
+_TEXT_SNIFF_BYTES = 8192
+
+
+def is_probably_text_file(path: Path) -> bool:
+    """Return True if ``path`` looks like a text file, False if it looks binary.
+
+    Uses the classic heuristic: read a leading chunk and treat the file as
+    binary if it contains a NUL byte. Unreadable files are treated as binary
+    (they cannot be rendered anyway). Empty files count as text.
+    """
+    try:
+        with open(path, "rb") as f:
+            chunk = f.read(_TEXT_SNIFF_BYTES)
+    except OSError as e:
+        logger.warning(f"Could not read {path} for text detection: {e}")
+        return False
+    return b"\x00" not in chunk
 
 
 def is_hidden_file_or_dir(path: Path) -> bool:
@@ -37,7 +123,9 @@ def should_exclude_path(path: Path, config: ExportConfig, base_path: Path) -> bo
     Returns:
         True if path should be excluded
     """
-    return matches_any(path, config.exclude_patterns, base_path)
+    return matches_any(path, DEFAULT_EXCLUDE_PATTERNS, base_path) or matches_any(
+        path, config.exclude_patterns, base_path
+    )
 
 
 def should_include_path(path: Path, config: ExportConfig, base_path: Path) -> bool:
@@ -119,8 +207,12 @@ def walk_project(
         return
 
     # For files, check if they should be included
-    if path.is_file() and not should_include_path(path, config, base_path):
-        return  # File doesn't match any include pattern
+    if path.is_file():
+        if not should_include_path(path, config, base_path):
+            return  # File doesn't match any include pattern
+        if not is_probably_text_file(path):
+            logger.debug(f"Skipping binary file: {path}")
+            return
 
     # Yield the current path
     yield path

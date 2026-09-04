@@ -7,10 +7,9 @@ Python tools for exporting project context to formats optimized for Large Langua
 - **Directory Structure Export**: Generate clean, hierarchical views of project structures
 - **Code File Export**: Bundle source code files into markdown documents with syntax highlighting
 - **Pattern-Based Filtering**: Powerful glob and regex pattern matching for precise file selection
-- **Configuration Management**: JSON-based configuration with environment variable support
-- **Preset Configurations**: Ready-made configs for popular languages and frameworks
+- **JSON Configuration**: A single `.llm-context-config.json` file drives a run, like `prettier`
+- **Sensible Defaults**: Common dependency, build, and cache directories are excluded automatically; binary files are skipped
 - **Advanced Filtering**: Include/exclude patterns, size limits, depth control
-- **Extensible Design**: Modular architecture for easy customization
 - **Zero Dependencies**: Uses only Python standard library
 
 ## Installation
@@ -31,8 +30,8 @@ pip install -e .
 ## Quick Start
 
 ```bash
-# Export both structure and code for a Python project using preset
-python -m llm_context --preset python my_project/
+# Export both structure and code for a project (config file auto-discovered)
+python -m llm_context my_project/
 
 # Export only the directory structure
 python -m llm_context --structure my_project/
@@ -43,8 +42,8 @@ python -m llm_context --code --include "*.py" --include "*.pyx" my_project/
 # Exclude test files using regex
 python -m llm_context --include "*.py" --exclude-regex ".*\.test\.py$" src/
 
-# Save to file with custom configuration
-python -m llm_context --preset javascript --max-size 5 -o project_export.md src/
+# Use an explicit config file and save the result
+python -m llm_context -c my-config.json --max-size 5 -o project_export.md src/
 ```
 
 > The `--structure` and `--code` flags each turn on one section. Pass **neither**
@@ -58,7 +57,8 @@ python -m llm_context --preset javascript --max-size 5 -o project_export.md src/
 
 ### Configuration Files
 
-Create `.llm-context-config.json` in your project root or home directory:
+Create `.llm-context-config.json` in your project root or home directory. This is
+the normal way to drive the tool — command-line flags are for one-off overrides.
 
 ```json
 {
@@ -69,15 +69,20 @@ Create `.llm-context-config.json` in your project root or home directory:
     "*.md"
   ],
   "exclude_patterns": [
-    "__pycache__",
-    "node_modules",
-    "dist"
+    "fixtures",
+    "*.generated.py"
   ],
   "max_file_size_mb": 10.0,
   "max_depth": null,
   "include_hidden": false
 }
 ```
+
+`exclude_patterns` is for project-specific extras only — the common dependency,
+build, and cache directories are already excluded by default (see
+[Built-in default excludes](#built-in-default-excludes)). Leaving
+`include_patterns` empty means "every text file", again minus the default
+excludes.
 
 **Pattern Format:**
 - **Simplified format:** Bare strings are treated as glob patterns
@@ -118,45 +123,34 @@ including the project root. You almost never need a `**/` prefix.
 - `.*\.config\..*` - Match files with `.config.` in the name
 - `file[0-9]+\.py` - Match `file0.py`, `file1.py`, etc.
 
-**Pattern Evaluation Order:**
+**Pattern Evaluation Order (per path):**
 1. Check if path is hidden (if `include_hidden=false`) → EXCLUDE
-2. Check `exclude_patterns` → EXCLUDE if match
-3. Check `include_patterns` → INCLUDE if match
-4. Default → EXCLUDE (if include_patterns specified but no match)
+2. Check the built-in default excludes (see below) → EXCLUDE if match
+3. Check `exclude_patterns` → EXCLUDE if match
+4. Check `include_patterns` → EXCLUDE if none match (when any are specified)
+5. For files: sniff the first 8 KB → EXCLUDE if it looks binary (contains a NUL byte)
 
-### Environment Variables
+### Built-in default excludes
 
-```bash
-export LLM_CONTEXT_INCLUDE="*.py,*.js"
-export LLM_CONTEXT_EXCLUDE="__pycache__,node_modules"
-export LLM_CONTEXT_MAX_SIZE=5.0
-export LLM_CONTEXT_MAX_DEPTH=3
-export LLM_CONTEXT_INCLUDE_HIDDEN=true
-export LLM_CONTEXT_VERBOSE=true
-export LLM_CONTEXT_LOG_LEVEL=DEBUG
+These directories and file globs are **always** skipped, on top of anything in
+your config or on the command line, and are not written out by `--save-config`.
+They cover the usual dependency, build, cache, and VCS noise:
+
+```
+node_modules  bower_components  jspm_packages  vendor  deps
+.venv  venv  env  virtualenv  .bundle
+__pycache__  .pytest_cache  .mypy_cache  .ruff_cache  .tox  .nox  .eggs  *.egg-info
+dist  build  _build  out  target  bin  obj  .next  .nuxt  .svelte-kit  .output  _site
+coverage  htmlcov  .nyc_output
+.cache  .gradle  .terraform  .parcel-cache  .turbo
+.git  .hg  .svn  .idea  .vs  .DS_Store  Thumbs.db
+*.log  *.tmp
 ```
 
-### Preset Configurations
-
-Available presets:
-- `python`: Python projects (.py, .pyx, .pyi)
-- `javascript`: JavaScript/TypeScript projects
-- `web`: Web development files (HTML, CSS, JS)
-- `elixir`: Elixir/Phoenix projects (.ex, .exs, .heex, .eex)
-- `docs`: Documentation files (.md, .rst, .txt)
-- `godot`: Godot game engine projects (.gd, .cs, .tres, .tscn)
-
-```bash
-# List all available presets
-python -m llm_context --list-presets
-
-# Use a preset
-python -m llm_context --preset python my_project/
-
-# Chain multiple presets
-python -m llm_context --preset "python+docs" my_project/
-python -m llm_context --preset "godot,docs" game_project/
-```
+Binary files (anything with a NUL byte in the first 8 KB — images, compiled
+artifacts, archives) are skipped from both the structure tree and the code
+section. So the "include everything" default really means "every text file that
+survives the excludes above".
 
 ## Command Line Reference
 
@@ -165,13 +159,12 @@ Invoke as `python -m llm_context ...` (or `llm-context ...` after `pip install -
 ```
 usage: llm-context [-h] [--structure] [--code] [-o OUTPUT]
                    [-c CONFIG]
-                   [--preset PRESET]
                    [--save-config SAVE_CONFIG]
                    [--include PATTERN] [--include-regex PATTERN]
                    [--exclude PATTERN] [--exclude-regex PATTERN]
                    [--max-size MAX_SIZE] [--max-depth MAX_DEPTH]
                    [--include-hidden] [--log-level LEVEL]
-                   [-v] [--list-presets]
+                   [-v]
                    paths [paths ...]
 
 Export Sections:
@@ -184,7 +177,6 @@ Output Options:
 
 Configuration:
   -c, --config CONFIG  Path to configuration file
-  --preset PRESET      Use preset configuration (supports chaining with '+' or ',')
   --save-config FILE   Save current config to file
 
 File Filtering (Pattern-Based):
@@ -203,7 +195,6 @@ File Filtering (Pattern-Based):
 
 Utility Options:
   -v, --verbose         Enable verbose logging
-  --list-presets        List available preset configurations
 ```
 
 ## Examples
@@ -223,21 +214,22 @@ python -m llm_context --output project_context.md src/
 
 ### Language-Specific Exports
 
+Point `include_patterns` at the extensions you care about — in the config file
+or with repeated `--include` flags. The built-in default excludes already handle
+`node_modules`, `dist`, `_build`, `deps`, `__pycache__`, and friends.
+
 ```bash
-# Python project
-python -m llm_context --preset python --max-depth 3 my_python_project/
+# Python only
+python -m llm_context --include "*.py" --max-depth 3 my_python_project/
 
-# JavaScript/React project
-python -m llm_context --preset javascript --exclude coverage --exclude build frontend/
+# JavaScript/TypeScript
+python -m llm_context --include "*.js" --include "*.ts" --include "*.tsx" frontend/
 
-# Elixir/Phoenix project
-python -m llm_context --preset elixir lib/ web/
+# Elixir/Phoenix
+python -m llm_context --include "*.ex" --include "*.exs" --include "*.heex" lib/
 
-# Godot game project
-python -m llm_context --preset godot game_project/
-
-# Mixed project with code and docs
-python -m llm_context --preset "python+docs" my_project/
+# Code plus docs
+python -m llm_context --include "*.py" --include "*.md" my_project/
 ```
 
 ### Advanced Filtering
@@ -263,14 +255,14 @@ python -m llm_context --structure --include-hidden --max-depth 2 .
 ### Configuration Management
 
 ```bash
-# Save current settings as config
-python -m llm_context --preset python --max-size 5 --save-config my-config.json .
+# Save current settings as a config file
+python -m llm_context --include "*.py" --max-size 5 --save-config my-config.json .
 
-# Use custom config
+# Use a custom config
 python -m llm_context --config my-config.json src/
 
 # Override config settings with additional patterns
-python -m llm_context --config base.json --include "**/*.pyx" --verbose src/
+python -m llm_context --config base.json --include "*.pyx" --verbose src/
 ```
 
 ### v1 config files
@@ -339,9 +331,9 @@ Everything lives in the `llm_context/` package; `main.py` and `python -m llm_con
 are thin entry points into `llm_context/cli.py`.
 
 - **`patterns.py`** — `Pattern` class + glob/regex matching (dependency leaf)
-- **`config.py`** — `ExportConfig` dataclass, `ConfigManager` (file/env loading), `load_config()`
-- **`presets.py`** — the named preset catalog + preset-chain merging
-- **`walk.py`** — `walk_project()` traversal with include/exclude filtering
+- **`config.py`** — `ExportConfig` dataclass, `ConfigManager` (JSON file loading), `load_config()`
+- **`walk.py`** — `walk_project()` traversal with include/exclude filtering, the
+  built-in `DEFAULT_EXCLUDE_PATTERNS`, and the binary-file sniff
 - **`markdown.py`** — header / language / file-size formatting helpers
 - **`fs.py`** — safe file read/write + path validation
 - **`errors.py`** — `ContextExportError`
@@ -351,18 +343,17 @@ are thin entry points into `llm_context/cli.py`.
 - **`cli.py`** — argument parsing and `main()`
 
 **Key Data Flow:**
-1. Configuration loaded from file/env/CLI → `ExportConfig` object
+1. Configuration loaded from the JSON config file, then overridden by CLI flags → `ExportConfig` object
 2. `walk_project()` traverses directories with pattern-based filtering
 3. Pattern matching uses `Pattern` objects (glob or regex)
-4. Files/directories yielded only if they pass include/exclude checks
+4. Files/directories yielded only if they pass the hidden, default-exclude, exclude, include, and binary checks
 5. Export functions format output as markdown
 
 ## Contributing
 
 1. Follow the existing code style and patterns
 2. Add type hints for new functions
-3. Update configuration presets for new language support
-4. Test with various project structures
+3. Test with various project structures
 
 ## License
 

@@ -1,22 +1,16 @@
-#!/usr/bin/env python3
-"""
-Configuration management for LLM context export tools.
-
-This module handles configuration loading from files, environment variables,
-and command-line arguments with proper precedence.
-"""
+"""Library module -- the ExportConfig dataclass and multi-source config loading."""
 
 import os
 import json
 from pathlib import Path
-from typing import Dict, Set, Optional, Any, List
+from typing import Dict, Optional, Any, List
 from dataclasses import dataclass, field, asdict
 import logging
 
-from patterns import Pattern, pattern_list_from_mixed
+from .patterns import Pattern, pattern_list_from_mixed
 
 # Module-level logger - does not configure root logger
-logger = logging.getLogger("llm_export")
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -68,8 +62,8 @@ class ExportConfig:
         # Handle legacy v1 format: file_extensions -> include_patterns
         if "file_extensions" in data:
             logger.warning(
-                "Config uses deprecated 'file_extensions' field. "
-                "Please migrate to 'include_patterns'. Run: python migrate_config.py"
+                "Config uses deprecated 'file_extensions' field; use 'include_patterns' "
+                "with bare glob patterns like '*.py'."
             )
             # Convert extensions to include patterns
             extensions = data.pop("file_extensions")
@@ -80,8 +74,7 @@ class ExportConfig:
         # Handle legacy v1 format: ignore_patterns -> exclude_patterns
         if "ignore_patterns" in data:
             logger.warning(
-                "Config uses deprecated 'ignore_patterns' field. "
-                "Please migrate to 'exclude_patterns'. Run: python migrate_config.py"
+                "Config uses deprecated 'ignore_patterns' field; use 'exclude_patterns'."
             )
             # Convert ignore patterns to exclude patterns
             patterns = data.pop("ignore_patterns")
@@ -99,8 +92,8 @@ class ConfigManager:
     """Manages configuration loading and merging from multiple sources."""
 
     DEFAULT_CONFIG_NAMES = [
-        ".llm-export-config.json",
-        "llm-export-config.json",
+        ".llm-context-config.json",
+        "llm-context-config.json",
         ".export-config.json",
     ]
 
@@ -180,13 +173,13 @@ class ConfigManager:
     def _load_from_environment(self) -> None:
         """Load configuration from environment variables."""
         env_mappings = {
-            "LLM_EXPORT_INCLUDE": ("include_patterns", self._parse_include_patterns),
-            "LLM_EXPORT_EXCLUDE": ("exclude_patterns", self._parse_exclude_patterns),
-            "LLM_EXPORT_MAX_SIZE": ("max_file_size_mb", float),
-            "LLM_EXPORT_VERBOSE": ("verbose", self._parse_bool),
-            "LLM_EXPORT_LOG_LEVEL": ("log_level", str),
-            "LLM_EXPORT_INCLUDE_HIDDEN": ("include_hidden", self._parse_bool),
-            "LLM_EXPORT_MAX_DEPTH": ("max_depth", self._parse_optional_int),
+            "LLM_CONTEXT_INCLUDE": ("include_patterns", self._parse_include_patterns),
+            "LLM_CONTEXT_EXCLUDE": ("exclude_patterns", self._parse_exclude_patterns),
+            "LLM_CONTEXT_MAX_SIZE": ("max_file_size_mb", float),
+            "LLM_CONTEXT_VERBOSE": ("verbose", self._parse_bool),
+            "LLM_CONTEXT_LOG_LEVEL": ("log_level", str),
+            "LLM_CONTEXT_INCLUDE_HIDDEN": ("include_hidden", self._parse_bool),
+            "LLM_CONTEXT_MAX_DEPTH": ("max_depth", self._parse_optional_int),
         }
 
         for env_var, (attr_name, parser) in env_mappings.items():
@@ -259,185 +252,12 @@ class ConfigManager:
         return self._config_file_used
 
 
-# Preset configurations for common use cases (v2.0 - pattern-based)
-PRESET_CONFIGS = {
-    "python": ExportConfig(
-        include_patterns=[
-            Pattern("**/*.py", "glob"),
-            Pattern("**/*.pyx", "glob"),
-            Pattern("**/*.pyi", "glob"),
-        ],
-        exclude_patterns=[
-            Pattern("**/__pycache__", "glob"),
-            Pattern("**/.pytest_cache", "glob"),
-            Pattern("**/.mypy_cache", "glob"),
-            Pattern("**/.coverage", "glob"),
-            Pattern("**/dist", "glob"),
-            Pattern("**/build", "glob"),
-            Pattern("**/.venv", "glob"),
-            Pattern("**/venv", "glob"),
-        ],
-    ),
-    "javascript": ExportConfig(
-        include_patterns=[
-            Pattern("**/*.js", "glob"),
-            Pattern("**/*.jsx", "glob"),
-            Pattern("**/*.ts", "glob"),
-            Pattern("**/*.tsx", "glob"),
-            Pattern("**/*.mjs", "glob"),
-        ],
-        exclude_patterns=[
-            Pattern("**/node_modules", "glob"),
-            Pattern("**/dist", "glob"),
-            Pattern("**/build", "glob"),
-            Pattern("**/.next", "glob"),
-            Pattern("**/.nuxt", "glob"),
-            Pattern("**/coverage", "glob"),
-        ],
-    ),
-    "web": ExportConfig(
-        include_patterns=[
-            Pattern("**/*.html", "glob"),
-            Pattern("**/*.css", "glob"),
-            Pattern("**/*.scss", "glob"),
-            Pattern("**/*.sass", "glob"),
-            Pattern("**/*.js", "glob"),
-            Pattern("**/*.jsx", "glob"),
-            Pattern("**/*.ts", "glob"),
-            Pattern("**/*.tsx", "glob"),
-        ],
-        exclude_patterns=[
-            Pattern("**/node_modules", "glob"),
-            Pattern("**/dist", "glob"),
-            Pattern("**/build", "glob"),
-            Pattern("**/.next", "glob"),
-            Pattern("**/.nuxt", "glob"),
-            Pattern("**/coverage", "glob"),
-        ],
-    ),
-    "elixir": ExportConfig(
-        include_patterns=[
-            Pattern("**/*.ex", "glob"),
-            Pattern("**/*.exs", "glob"),
-            Pattern("**/*.heex", "glob"),
-            Pattern("**/*.eex", "glob"),
-        ],
-        exclude_patterns=[
-            Pattern("**/_build", "glob"),
-            Pattern("**/deps", "glob"),
-            Pattern("**/.elixir_ls", "glob"),
-            Pattern("**/cover", "glob"),
-        ],
-    ),
-    "docs": ExportConfig(
-        include_patterns=[
-            Pattern("**/*.md", "glob"),
-            Pattern("**/*.rst", "glob"),
-            Pattern("**/*.txt", "glob"),
-            Pattern("**/*.adoc", "glob"),
-        ],
-        exclude_patterns=[
-            Pattern("**/.git", "glob"),
-            Pattern("**/_site", "glob"),
-            Pattern("**/_build", "glob"),
-            Pattern("**/node_modules", "glob"),
-        ],
-    ),
-    "godot": ExportConfig(
-        include_patterns=[
-            Pattern("**/*.gd", "glob"),
-            Pattern("**/*.cs", "glob"),
-            Pattern("**/*.tres", "glob"),
-            Pattern("**/*.tscn", "glob"),
-            Pattern("**/*.godot", "glob"),
-            Pattern("**/*.cfg", "glob"),
-            Pattern("**/*.import", "glob"),
-        ],
-        exclude_patterns=[
-            Pattern("**/.godot", "glob"),
-            Pattern("**/.import", "glob"),
-            Pattern("**/.tmp", "glob"),
-            Pattern("**/addons", "glob"),
-            Pattern("**/builds", "glob"),
-            Pattern("**/export_presets.cfg", "glob"),
-            Pattern("**/reports", "glob"),
-            Pattern("**/.mono", "glob"),
-            Pattern("**/bin", "glob"),
-            Pattern("**/obj", "glob"),
-            Pattern("**/.vs", "glob"),
-        ],
-        max_file_size_mb=5.0,
-        include_hidden=False,
-    ),
-}
+def load_config(
+    config_file: Optional[Path] = None,
+    search_dirs: Optional[List[Path]] = None,
+) -> ExportConfig:
+    """Load an :class:`ExportConfig` from a file, environment, and defaults.
 
-
-def merge_presets(*preset_names: str) -> ExportConfig:
+    Thin convenience wrapper around :class:`ConfigManager` for programmatic use.
     """
-    Merge multiple preset configurations into a single configuration.
-
-    Later presets override earlier ones for conflicting settings.
-    Include and exclude patterns are combined (all patterns from all presets).
-
-    Args:
-        *preset_names: Names of presets to merge
-
-    Returns:
-        Merged configuration
-
-    Raises:
-        ValueError: If any preset name is invalid
-    """
-    if not preset_names:
-        return ExportConfig()
-
-    # Validate all preset names first
-    invalid_presets = [name for name in preset_names if name not in PRESET_CONFIGS]
-    if invalid_presets:
-        raise ValueError(f"Invalid preset names: {', '.join(invalid_presets)}")
-
-    # Start with empty config
-    merged_config = ExportConfig()
-    merged_include_patterns = []
-    merged_exclude_patterns = []
-
-    # Merge each preset in order
-    for preset_name in preset_names:
-        preset = PRESET_CONFIGS[preset_name]
-
-        # Combine include and exclude patterns
-        merged_include_patterns.extend(preset.include_patterns)
-        merged_exclude_patterns.extend(preset.exclude_patterns)
-
-        # Override other settings with the latest preset's values
-        merged_config.max_file_size_mb = preset.max_file_size_mb
-        merged_config.include_hidden = preset.include_hidden
-        merged_config.max_depth = preset.max_depth
-        merged_config.verbose = preset.verbose
-        merged_config.log_level = preset.log_level
-
-    # Set the combined patterns
-    merged_config.include_patterns = merged_include_patterns
-    merged_config.exclude_patterns = merged_exclude_patterns
-
-    return merged_config
-
-
-def parse_preset_chain(preset_string: str) -> List[str]:
-    """
-    Parse a preset chain string into individual preset names.
-
-    Supports both comma-separated and plus-separated chaining:
-    - "python,docs" or "python+docs"
-
-    Args:
-        preset_string: String containing preset names
-
-    Returns:
-        List of individual preset names
-    """
-    # Support both comma and plus as separators
-    if "+" in preset_string:
-        return [name.strip() for name in preset_string.split("+") if name.strip()]
-    else:
-        return [name.strip() for name in preset_string.split(",") if name.strip()]
+    return ConfigManager().load_config(config_file, search_dirs)

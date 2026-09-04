@@ -1,27 +1,21 @@
-#!/usr/bin/env python3
-"""
-Code file export tool with improved configuration and extensibility.
-
-This tool exports source code files to a single Markdown document,
-optimized for Large Language Model consumption.
-"""
+"""Library module -- render source files into a single Markdown code document."""
 
 from pathlib import Path
 from typing import List
 import logging
 
-# Module-level logger - does not configure root logger
-logger = logging.getLogger("llm_export")
-
-from utils import (
-    walk_project, safe_read_file, get_language_from_extension,
-    create_markdown_header, format_file_size
+from .walk import walk_project
+from .fs import safe_read_file
+from .markdown import (
+    get_language_from_extension, create_markdown_header, format_file_size
 )
-from config import ExportConfig
+from .config import ExportConfig
+
+# Module-level logger - does not configure root logger
+logger = logging.getLogger(__name__)
 
 
-
-def create_markdown_from_paths(
+def render_code(
     paths: List[Path],
     config: ExportConfig,
     include_header: bool = True
@@ -64,7 +58,7 @@ def create_markdown_from_paths(
                     )
             except OSError as e:
                 logger.warning(f"Could not check size of {found_path}: {e}")
-    
+
     if not processed_files:
         logger.warning("No files found or all were filtered out.")
         return ""
@@ -81,20 +75,18 @@ def create_markdown_from_paths(
         content = safe_read_file(file_path)
         if content is None:
             continue
-        
+
         # Determine language for syntax highlighting
         lang = get_language_from_extension(file_path)
-        
+
         # Add file header
         file_header = f"## File: `{file_path}`"
-        
+
         markdown_parts.append(f"{file_header}\n")
-        
+
         # Add content in code block
         markdown_parts.append(f"```{lang}\n")
         markdown_parts.append(content)
         markdown_parts.append("\n```\n")
 
     return "\n".join(markdown_parts)
-
-

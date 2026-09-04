@@ -1,23 +1,17 @@
-#!/usr/bin/env python3
-"""
-Core markdown building functionality for LLM context export.
-
-This module contains the business logic for assembling markdown output,
-separated from the CLI interface for reusability as a library.
-"""
+"""Library module -- assemble the full context document (structure + code sections)."""
 
 import os
 from pathlib import Path
 from typing import List
 import logging
 
-from utils import create_markdown_header
-from config import ExportConfig
-from export_file_structure import generate_tree
-from export_to_md import create_markdown_from_paths
+from .markdown import create_markdown_header
+from .config import ExportConfig
+from .structure import generate_tree
+from .code import render_code
 
 # Module-level logger - does not configure root logger
-logger = logging.getLogger("llm_export")
+logger = logging.getLogger(__name__)
 
 
 def get_relative_paths(file_paths: List[Path]) -> List[Path]:
@@ -60,7 +54,7 @@ def get_relative_paths(file_paths: List[Path]) -> List[Path]:
         return resolved_paths
 
 
-def export_structure_and_code(
+def build_context(
     paths: List[Path],
     config: ExportConfig,
     include_structure: bool = True,
@@ -128,7 +122,7 @@ def export_structure_and_code(
         has_code = False
         # Code from directories
         for path, rel_path in dir_rel_paths:
-            code_content = create_markdown_from_paths([path], config, include_header=False)
+            code_content = render_code([path], config, include_header=False)
             if code_content:
                 has_code = True
                 content_parts.append(code_content)
@@ -136,7 +130,7 @@ def export_structure_and_code(
 
         # Code from individual files
         if file_paths:
-            code_content = create_markdown_from_paths(file_paths, config, include_header=False)
+            code_content = render_code(file_paths, config, include_header=False)
             if code_content:
                 has_code = True
                 content_parts.append(code_content)

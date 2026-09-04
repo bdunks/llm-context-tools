@@ -1,20 +1,14 @@
-#!/usr/bin/env python3
-"""
-Directory structure export tool with improved error handling and configuration support.
-
-This tool generates visual tree structures for directories optimized for LLM consumption,
-using a clean nested list format in Markdown.
-"""
+"""Library module -- render a directory tree as a nested Markdown list."""
 
 from pathlib import Path
 from typing import Optional, Generator
 import logging
 
-# Module-level logger - does not configure root logger
-logger = logging.getLogger("llm_export")
+from .walk import walk_project
+from .config import ExportConfig
 
-from utils import filter_hidden_items, walk_project
-from config import ExportConfig
+# Module-level logger - does not configure root logger
+logger = logging.getLogger(__name__)
 
 
 def generate_tree(
@@ -80,5 +74,3 @@ def generate_tree(
     except Exception as e:
         yield f"{prefix}- [Error: {e}]"
         logger.error(f"Error generating tree for {dir_path}: {e}")
-
-

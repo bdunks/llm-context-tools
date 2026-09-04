@@ -1,12 +1,7 @@
-#!/usr/bin/env python3
-"""
-LLM Context Export Tool - CLI Entry Point
+"""Command-line interface for the LLM context export tool.
 
-Export directory structures and/or code files to markdown format optimized
-for Large Language Model consumption with advanced configuration management.
-
-This module provides the command-line interface. For programmatic use,
-import from the builder module instead.
+This module provides the CLI. For programmatic use, import ``build_context``
+(and ``ExportConfig`` / ``load_config``) from the package root instead.
 """
 
 import sys
@@ -14,34 +9,51 @@ import argparse
 from pathlib import Path
 import logging
 
+from .errors import ContextExportError
+from .fs import safe_write_output, validate_paths
+from .config import ConfigManager, ExportConfig
+from .presets import PRESET_CONFIGS, merge_presets, parse_preset_chain
+from .patterns import Pattern
+from .document import build_context
+
 # Module-level logger - does not configure root logger
-logger = logging.getLogger("llm_export")
-
-from utils import ContextExportError, setup_logging, safe_write_output
-from config import ConfigManager, ExportConfig, PRESET_CONFIGS, merge_presets, parse_preset_chain
-from patterns import Pattern
-from builder import export_structure_and_code
+logger = logging.getLogger(__name__)
 
 
-def get_final_config(args: argparse.Namespace) -> ExportConfig:
+def _setup_logging(verbose: bool = False) -> None:
+    """Configure logging for the CLI application.
+
+    Only the CLI entry point should call this -- it configures the package's
+    top-level logger and touches the root logger via ``basicConfig``.
+    """
+    level = logging.DEBUG if verbose else logging.INFO
+    logging.basicConfig(
+        level=level,
+        format='%(levelname)s: %(message)s',
+        stream=sys.stderr
+    )
+    logging.getLogger("llm_context").setLevel(level)
+
+
+def resolve_config(args: argparse.Namespace) -> ExportConfig:
     """
     Load, merge, and override configuration from all sources.
-    
+
     Args:
         args: Parsed command-line arguments
-        
+
     Returns:
         Final merged configuration
-        
+
     Raises:
         ContextExportError: If configuration loading fails
     """
     config_manager = ConfigManager()
-    
+
     # 1. Load from preset if provided
     if args.preset:
         preset_names = parse_preset_chain(args.preset)
-        
+
         # Validate all preset names
         invalid_presets = [name for name in preset_names if name not in PRESET_CONFIGS]
         if invalid_presets:
@@ -49,7 +61,7 @@ def get_final_config(args: argparse.Namespace) -> ExportConfig:
                 f"Invalid preset names: {', '.join(invalid_presets)}. "
                 f"Available presets: {', '.join(PRESET_CONFIGS.keys())}"
             )
-        
+
         if len(preset_names) == 1:
             config = PRESET_CONFIGS[preset_names[0]]
             logger.info(f"Using preset configuration: {preset_names[0]}")
@@ -60,7 +72,7 @@ def get_final_config(args: argparse.Namespace) -> ExportConfig:
         # 2. Load from file or environment
         config_file = Path(args.config) if args.config else None
         config = config_manager.load_config(config_file)
-    
+
     # 3. Override with command-line arguments
 
     # Pattern-based filtering (v2.0+)
@@ -91,48 +103,51 @@ def get_final_config(args: argparse.Namespace) -> ExportConfig:
         config.log_level = args.log_level
     if args.verbose:
         config.verbose = True
-    
+
     # 4. Save config if requested
     if args.save_config:
         config_manager.save_config(Path(args.save_config), config)
         logger.info(f"Configuration saved to: {args.save_config}")
-    
+
     return config
 
 
 def main() -> None:
     """Main function for the CLI tool."""
     parser = argparse.ArgumentParser(
+        prog="llm-context",
         description="""
         LLM Context Export Tool
-        
+
         Export directory structures and/or code files to markdown format optimized
-        for Large Language Model consumption. Supports multiple export modes,
-        configurable filtering, and preset configurations for different languages.
+        for Large Language Model consumption. Supports configurable filtering and
+        preset configurations for different languages.
         """,
         formatter_class=argparse.RawTextHelpFormatter
     )
-    
+
     # Positional arguments
     parser.add_argument(
         'paths',
         nargs='*',
         help="List of files or directories to process."
     )
-    
-    # Export mode selection
-    mode_group = parser.add_argument_group('Export Modes')
+
+    # Section selection
+    mode_group = parser.add_argument_group('Export Sections')
     mode_group.add_argument(
-        '--structure-only',
+        '--structure',
         action='store_true',
-        help="Export only directory structure (no code files)."
+        help="Include the directory-structure section.\n"
+             "Omit both --structure and --code to emit both sections."
     )
     mode_group.add_argument(
-        '--code-only',
+        '--code',
         action='store_true',
-        help="Export only code files (no directory structure)."
+        help="Include the code-files section.\n"
+             "Omit both --structure and --code to emit both sections."
     )
-    
+
     # Output options
     output_group = parser.add_argument_group('Output Options')
     output_group.add_argument(
@@ -140,7 +155,7 @@ def main() -> None:
         type=str,
         help="Output file path. If not provided, prints to stdout."
     )
-    
+
     # Configuration options
     config_group = parser.add_argument_group('Configuration')
     config_group.add_argument(
@@ -158,7 +173,7 @@ def main() -> None:
         type=str,
         help="Save current configuration to specified file."
     )
-    
+
     # File filtering options (v2.0 - pattern-based)
     filter_group = parser.add_argument_group('File Filtering')
     filter_group.add_argument(
@@ -202,7 +217,7 @@ def main() -> None:
         choices=['DEBUG', 'INFO', 'WARNING', 'ERROR'],
         help="Set logging level (DEBUG, INFO, WARNING, ERROR)."
     )
-    
+
     # Utility options
     util_group = parser.add_argument_group('Utility Options')
     util_group.add_argument(
@@ -215,9 +230,9 @@ def main() -> None:
         action='store_true',
         help="List available preset configurations and exit."
     )
-    
+
     args = parser.parse_args()
-    
+
     # Handle list presets
     if args.list_presets:
         print("Available preset configurations:")
@@ -226,69 +241,59 @@ def main() -> None:
             patterns = [p.pattern for p in preset.include_patterns]
             print(f"  {name}: {', '.join(sorted(patterns))}")
         sys.exit(0)
-    
+
     # Validate that paths are provided when not listing presets
     if not args.paths:
         parser.error("the following arguments are required: paths")
-    
+
     # Setup logging
-    setup_logging(args.verbose)
-    
+    _setup_logging(args.verbose)
+
     # Load and configure settings
     try:
-        config = get_final_config(args)
+        config = resolve_config(args)
     except ContextExportError as e:
         logger.error(f"Configuration error: {e}")
         sys.exit(1)
-    
+
     # Validate paths
     try:
-        validated_paths = []
-        for path_str in args.paths:
-            path = Path(path_str)
-            if not path.exists():
-                logger.error(f"Path does not exist: {path}")
-                sys.exit(1)
-            validated_paths.append(path)
-    except Exception as e:
-        logger.error(f"Path validation error: {e}")
+        validated_paths = validate_paths(args.paths)
+    except ContextExportError as e:
+        logger.error(str(e))
         sys.exit(1)
-    
-    # Determine export modes
-    include_structure = not args.code_only
-    include_code = not args.structure_only
-    
-    if not include_structure and not include_code:
-        logger.error("Cannot exclude both structure and code. Choose one mode.")
-        sys.exit(1)
-    
+
+    # Determine which sections to emit (omitting both flags = emit both)
+    include_structure = args.structure or not (args.structure or args.code)
+    include_code = args.code or not (args.structure or args.code)
+
     # Prepare output
     output_path = Path(args.output) if args.output else None
-    
+
     logger.info(f"Processing {len(validated_paths)} path(s)")
     logger.info(f"Export mode: structure={include_structure}, code={include_code}")
     if output_path:
         logger.info(f"Output will be written to: {output_path}")
-    
+
     try:
         # Generate markdown content
-        content = export_structure_and_code(
-            validated_paths, 
-            config, 
-            include_structure, 
+        content = build_context(
+            validated_paths,
+            config,
+            include_structure,
             include_code
         )
-        
+
         if not content:
             logger.warning("No content generated")
             sys.exit(1)
-        
+
         # Write output
         success = safe_write_output(content, output_path)
-        
+
         if not success:
             sys.exit(1)
-        
+
         if output_path:
             logger.info("Export completed successfully!")
 

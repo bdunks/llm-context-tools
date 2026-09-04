@@ -20,34 +20,45 @@ Python tools for exporting project context to formats optimized for Large Langua
 git clone <repository-url>
 cd llm-context-tools
 
-# No dependencies required - uses only Python standard library
+# No dependencies required - uses only Python standard library.
+# Run it directly:
+python -m llm_context --help
+
+# ...or install it to get the `llm-context` command on your PATH:
+pip install -e .
 ```
 
 ## Quick Start
 
 ```bash
 # Export both structure and code for a Python project using preset
-python llm_export.py --preset python my_project/
+python -m llm_context --preset python my_project/
 
-# Export only directory structure
-python llm_export.py --structure-only my_project/
+# Export only the directory structure
+python -m llm_context --structure my_project/
 
 # Export only code files with pattern matching
-python llm_export.py --code-only --include "*.py" --include "*.pyx" my_project/
+python -m llm_context --code --include "*.py" --include "*.pyx" my_project/
 
 # Exclude test files using regex
-python llm_export.py --include "*.py" --exclude-regex ".*\.test\.py$" src/
+python -m llm_context --include "*.py" --exclude-regex ".*\.test\.py$" src/
 
 # Save to file with custom configuration
-python llm_export.py --preset javascript --max-size 5 -o project_export.md src/
+python -m llm_context --preset javascript --max-size 5 -o project_export.md src/
 ```
+
+> The `--structure` and `--code` flags each turn on one section. Pass **neither**
+> (the common case) and you get both.
+>
+> After `pip install -e .` every `python -m llm_context` below can be written as
+> just `llm-context`.
 
 
 ## Configuration
 
 ### Configuration Files
 
-Create `.llm-export-config.json` in your project root or home directory:
+Create `.llm-context-config.json` in your project root or home directory:
 
 ```json
 {
@@ -116,13 +127,13 @@ including the project root. You almost never need a `**/` prefix.
 ### Environment Variables
 
 ```bash
-export LLM_EXPORT_INCLUDE="*.py,*.js"
-export LLM_EXPORT_EXCLUDE="__pycache__,node_modules"
-export LLM_EXPORT_MAX_SIZE=5.0
-export LLM_EXPORT_MAX_DEPTH=3
-export LLM_EXPORT_INCLUDE_HIDDEN=true
-export LLM_EXPORT_VERBOSE=true
-export LLM_EXPORT_LOG_LEVEL=DEBUG
+export LLM_CONTEXT_INCLUDE="*.py,*.js"
+export LLM_CONTEXT_EXCLUDE="__pycache__,node_modules"
+export LLM_CONTEXT_MAX_SIZE=5.0
+export LLM_CONTEXT_MAX_DEPTH=3
+export LLM_CONTEXT_INCLUDE_HIDDEN=true
+export LLM_CONTEXT_VERBOSE=true
+export LLM_CONTEXT_LOG_LEVEL=DEBUG
 ```
 
 ### Preset Configurations
@@ -137,35 +148,36 @@ Available presets:
 
 ```bash
 # List all available presets
-python llm_export.py --list-presets
+python -m llm_context --list-presets
 
 # Use a preset
-python llm_export.py --preset python my_project/
+python -m llm_context --preset python my_project/
 
 # Chain multiple presets
-python llm_export.py --preset "python+docs" my_project/
-python llm_export.py --preset "godot,docs" game_project/
+python -m llm_context --preset "python+docs" my_project/
+python -m llm_context --preset "godot,docs" game_project/
 ```
 
 ## Command Line Reference
 
-### Unified Tool (`llm_export.py`)
+Invoke as `python -m llm_context ...` (or `llm-context ...` after `pip install -e .`).
 
 ```
-usage: llm_export.py [-h] [--structure-only] [--code-only] [-o OUTPUT]
-                     [-c CONFIG]
-                     [--preset {python,javascript,web,elixir,docs,godot}]
-                     [--save-config SAVE_CONFIG]
-                     [--include PATTERN] [--include-regex PATTERN]
-                     [--exclude PATTERN] [--exclude-regex PATTERN]
-                     [--max-size MAX_SIZE] [--max-depth MAX_DEPTH]
-                     [--include-hidden] [--log-level LEVEL]
-                     [-v] [--list-presets]
-                     paths [paths ...]
+usage: llm-context [-h] [--structure] [--code] [-o OUTPUT]
+                   [-c CONFIG]
+                   [--preset PRESET]
+                   [--save-config SAVE_CONFIG]
+                   [--include PATTERN] [--include-regex PATTERN]
+                   [--exclude PATTERN] [--exclude-regex PATTERN]
+                   [--max-size MAX_SIZE] [--max-depth MAX_DEPTH]
+                   [--include-hidden] [--log-level LEVEL]
+                   [-v] [--list-presets]
+                   paths [paths ...]
 
-Export Modes:
-  --structure-only      Export only directory structure
-  --code-only          Export only code files
+Export Sections:
+  --structure           Include the directory-structure section
+  --code                Include the code-files section
+                        (pass neither to emit both)
 
 Output Options:
   -o, --output OUTPUT  Output file path (default: stdout)
@@ -200,108 +212,80 @@ Utility Options:
 
 ```bash
 # Export everything from current directory
-python llm_export.py .
+python -m llm_context .
 
 # Export specific directories
-python llm_export.py src/ tests/ docs/
+python -m llm_context src/ tests/ docs/
 
 # Save to file
-python llm_export.py --output project_context.md src/
+python -m llm_context --output project_context.md src/
 ```
 
 ### Language-Specific Exports
 
 ```bash
 # Python project
-python llm_export.py --preset python --max-depth 3 my_python_project/
+python -m llm_context --preset python --max-depth 3 my_python_project/
 
 # JavaScript/React project
-python llm_export.py --preset javascript --ignore "coverage,build" frontend/
+python -m llm_context --preset javascript --exclude coverage --exclude build frontend/
 
 # Elixir/Phoenix project
-python llm_export.py --preset elixir lib/ web/
+python -m llm_context --preset elixir lib/ web/
 
-# Godot game project  
-python llm_export.py --preset godot game_project/
+# Godot game project
+python -m llm_context --preset godot game_project/
 
 # Mixed project with code and docs
-python llm_export.py --preset "python+docs" my_project/
+python -m llm_context --preset "python+docs" my_project/
 ```
 
 ### Advanced Filtering
 
 ```bash
 # Include only Python files, exclude tests
-python llm_export.py --include "*.py" --exclude "*test*.py" --code-only src/
+python -m llm_context --include "*.py" --exclude "*test*.py" --code src/
 
 # Combine glob and regex patterns
-python llm_export.py --include "*.js" --exclude-regex ".*\.min\.js$" frontend/
+python -m llm_context --include "*.js" --exclude-regex ".*\.min\.js$" frontend/
 
 # Complex filtering with multiple patterns
-python llm_export.py \
+python -m llm_context \
   --include "*.py" --include "*.pyx" \
   --exclude "__pycache__" --exclude ".pytest_cache" \
   --exclude-regex ".*_pb2\.py$" \
   src/
 
 # Structure with depth limit
-python llm_export.py --structure-only --include-hidden --max-depth 2 .
+python -m llm_context --structure --include-hidden --max-depth 2 .
 ```
 
 ### Configuration Management
 
 ```bash
 # Save current settings as config
-python llm_export.py --preset python --max-size 5 --save-config my-config.json .
+python -m llm_context --preset python --max-size 5 --save-config my-config.json .
 
 # Use custom config
-python llm_export.py --config my-config.json src/
+python -m llm_context --config my-config.json src/
 
 # Override config settings with additional patterns
-python llm_export.py --config base.json --include "**/*.pyx" --verbose src/
+python -m llm_context --config base.json --include "**/*.pyx" --verbose src/
 ```
 
-### Migration from v1 to v2
+### v1 config files
 
-If you have existing v1 configuration files, use the migration script:
+Old configs that use `file_extensions` / `ignore_patterns` are converted
+automatically on load (with a warning). Update them to `include_patterns` /
+`exclude_patterns` with bare glob patterns:
 
-```bash
-# Migrate a config file
-python migrate_config.py old-config.json > new-config.json
-
-# Or save directly to a file
-python migrate_config.py old-config.json -o new-config.json
-
-# Force migration even if file appears to be v2
-python migrate_config.py old-config.json -f -o new-config.json
-```
-
-**What Changed:**
-- `file_extensions` → `include_patterns` (e.g., `.py` becomes `*.py`)
-- `ignore_patterns` → `exclude_patterns` (e.g., `__pycache__` stays `__pycache__`)
-- New support for regex patterns alongside glob patterns
-- More powerful pattern matching with explicit include/exclude semantics
-
-**Before (v1):**
 ```json
-{
-  "file_extensions": [".py", ".js"],
-  "ignore_patterns": ["__pycache__", "node_modules"]
-}
+{ "file_extensions": [".py", ".js"], "ignore_patterns": ["__pycache__"] }
 ```
-
-**After (v2):**
+becomes
 ```json
-{
-  "include_patterns": ["*.py", "*.js"],
-  "exclude_patterns": ["__pycache__", "node_modules"]
-}
+{ "include_patterns": ["*.py", "*.js"], "exclude_patterns": ["__pycache__"] }
 ```
-
-> **Note:** `migrate_config.py` currently emits `**/`-prefixed patterns
-> (`**/*.py`, `**/__pycache__`). These work for nested paths but skip
-> root-level matches — strip the `**/` prefix after migrating (see
-> [Pattern Syntax](#pattern-syntax)).
 
 ## Output Examples
 
@@ -351,16 +335,20 @@ def helper_function():
 
 ## Architecture
 
-The tool is built with a modular architecture:
+Everything lives in the `llm_context/` package; `main.py` and `python -m llm_context`
+are thin entry points into `llm_context/cli.py`.
 
-- **`patterns.py`**: Pattern matching infrastructure (glob and regex support)
-- **`config.py`**: Configuration management with JSON files, environment variables, and presets
-- **`utils.py`**: Shared utilities for file operations, error handling, and formatting
-- **`export_file_structure.py`**: Directory structure export functions
-- **`export_to_md.py`**: Code file export functions
-- **`llm_export.py`**: Main CLI tool providing unified interface
-- **`builder.py`**: High-level builder combining structure and code exports
-- **`migrate_config.py`**: Migration script for v1→v2 config conversion
+- **`patterns.py`** — `Pattern` class + glob/regex matching (dependency leaf)
+- **`config.py`** — `ExportConfig` dataclass, `ConfigManager` (file/env loading), `load_config()`
+- **`presets.py`** — the named preset catalog + preset-chain merging
+- **`walk.py`** — `walk_project()` traversal with include/exclude filtering
+- **`markdown.py`** — header / language / file-size formatting helpers
+- **`fs.py`** — safe file read/write + path validation
+- **`errors.py`** — `ContextExportError`
+- **`structure.py`** — `generate_tree()` (directory-structure section)
+- **`code.py`** — `render_code()` (code-files section)
+- **`document.py`** — `build_context()` — assembles the full document (the library entry point)
+- **`cli.py`** — argument parsing and `main()`
 
 **Key Data Flow:**
 1. Configuration loaded from file/env/CLI → `ExportConfig` object

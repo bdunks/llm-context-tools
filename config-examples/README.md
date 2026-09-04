@@ -6,10 +6,10 @@ This directory contains sample configuration files for different project types a
 
 ```bash
 # Use a specific configuration file
-python llm_export.py --config config-examples/python-project.json src/
+python -m llm_context --config config-examples/python-project.json src/
 
-# Test configuration without exporting
-python llm_export.py --config config-examples/minimal.json --list-presets
+# Export only the directory structure with a given config
+python -m llm_context --config config-examples/minimal.json --structure src/
 ```
 
 ## Available Configurations
@@ -114,10 +114,10 @@ Copy any example and modify for your needs:
 
 ```bash
 # Copy and customize
-cp config-examples/python-project.json .llm-export-config.json
+cp config-examples/python-project.json .llm-context-config.json
 
 # Edit the file
-notepad .llm-export-config.json
+$EDITOR .llm-context-config.json
 ```
 
 For detailed configuration options, environment variables, preset chaining, and priority order, see the main [README.md](../README.md).

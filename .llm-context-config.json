@@ -1,0 +1,9 @@
+{
+  "include_patterns": ["*.py", "*.md", "*.json"],
+  "exclude_patterns": ["__pycache__", "output", "config-examples/README.md"],
+  "max_file_size_mb": 5.0,
+  "include_hidden": false,
+  "max_depth": null,
+  "verbose": false,
+  "log_level": "INFO"
+}

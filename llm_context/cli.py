@@ -53,22 +53,14 @@ def resolve_config(args: argparse.Namespace) -> ExportConfig:
 
     # 2. Override with command-line arguments
 
-    # Pattern-based filtering (v2.0+)
+    # Pattern-based filtering
     if hasattr(args, "include") and args.include:
         for pattern_str in args.include:
             config.include_patterns.append(Pattern(pattern=pattern_str, type="glob"))
 
-    if hasattr(args, "include_regex") and args.include_regex:
-        for pattern_str in args.include_regex:
-            config.include_patterns.append(Pattern(pattern=pattern_str, type="regex"))
-
     if hasattr(args, "exclude") and args.exclude:
         for pattern_str in args.exclude:
             config.exclude_patterns.append(Pattern(pattern=pattern_str, type="glob"))
-
-    if hasattr(args, "exclude_regex") and args.exclude_regex:
-        for pattern_str in args.exclude_regex:
-            config.exclude_patterns.append(Pattern(pattern=pattern_str, type="regex"))
 
     # Other configuration overrides
     if args.max_size is not None:
@@ -140,27 +132,19 @@ def main() -> None:
         "--save-config", type=str, help="Save current configuration to specified file."
     )
 
-    # File filtering options (v2.0 - pattern-based)
+    # File filtering options (pattern-based)
     filter_group = parser.add_argument_group("File Filtering")
     filter_group.add_argument(
         "--include",
         action="append",
-        help="Include files matching glob pattern (can be specified multiple times). Example: --include '**/*.py'",
-    )
-    filter_group.add_argument(
-        "--include-regex",
-        action="append",
-        help="Include files matching regex pattern (can be specified multiple times). Example: --include-regex '.*\\.test\\.py$'",
+        help="Include files matching glob pattern (can be specified multiple times). Example: --include '**/*.py'\n"
+        "For regex patterns, use the config file's explicit {pattern, type} format instead.",
     )
     filter_group.add_argument(
         "--exclude",
         action="append",
-        help="Exclude files matching glob pattern (can be specified multiple times). Example: --exclude '**/__pycache__'",
-    )
-    filter_group.add_argument(
-        "--exclude-regex",
-        action="append",
-        help="Exclude files matching regex pattern (can be specified multiple times). Example: --exclude-regex '.*\\.min\\.js$'",
+        help="Exclude files matching glob pattern (can be specified multiple times). Example: --exclude 'fixtures'\n"
+        "For regex patterns, use the config file's explicit {pattern, type} format instead.",
     )
     filter_group.add_argument("--max-size", type=float, help="Maximum file size in MB.")
     filter_group.add_argument(

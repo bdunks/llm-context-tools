@@ -14,12 +14,9 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class ExportConfig:
-    """Configuration class for context export tools.
+    """Configuration class for context export tools."""
 
-    v2.0 uses pattern-based filtering instead of file_extensions and ignore_patterns.
-    """
-
-    # Pattern-based file filtering (v2.0+)
+    # Pattern-based file filtering
     include_patterns: list[Pattern] = field(default_factory=list)
     exclude_patterns: list[Pattern] = field(default_factory=list)
 
@@ -52,38 +49,12 @@ class ExportConfig:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ExportConfig":
-        """Create config from dictionary, supporting both v1 and v2 formats."""
+        """Create config from dictionary."""
         # Convert pattern lists (support both strings and dicts)
         if "include_patterns" in data:
             data["include_patterns"] = pattern_list_from_mixed(data["include_patterns"])
         if "exclude_patterns" in data:
             data["exclude_patterns"] = pattern_list_from_mixed(data["exclude_patterns"])
-
-        # Handle legacy v1 format: file_extensions -> include_patterns
-        if "file_extensions" in data:
-            logger.warning(
-                "Config uses deprecated 'file_extensions' field; use 'include_patterns' "
-                "with bare glob patterns like '*.py'."
-            )
-            # Convert extensions to include patterns
-            extensions = data.pop("file_extensions")
-            if isinstance(extensions, (list, set)):
-                legacy_includes = [Pattern(f"**/*{ext}", "glob") for ext in extensions]
-                data.setdefault("include_patterns", []).extend(legacy_includes)
-
-        # Handle legacy v1 format: ignore_patterns -> exclude_patterns
-        if "ignore_patterns" in data:
-            logger.warning(
-                "Config uses deprecated 'ignore_patterns' field; use 'exclude_patterns'."
-            )
-            # Convert ignore patterns to exclude patterns
-            patterns = data.pop("ignore_patterns")
-            if isinstance(patterns, (list, set)):
-                legacy_excludes = [
-                    Pattern(f"**/{p}" if not p.startswith("*") else p, "glob")
-                    for p in patterns
-                ]
-                data.setdefault("exclude_patterns", []).extend(legacy_excludes)
 
         return cls(**data)
 

@@ -39,8 +39,8 @@ python -m llm_context --structure my_project/
 # Export only code files with pattern matching
 python -m llm_context --code --include "*.py" --include "*.pyx" my_project/
 
-# Exclude test files using regex
-python -m llm_context --include "*.py" --exclude-regex ".*\.test\.py$" src/
+# Exclude test files using a glob
+python -m llm_context --include "*.py" --exclude "*test*.py" src/
 
 # Use an explicit config file and save the result
 python -m llm_context -c my-config.json --max-size 5 -o project_export.md src/
@@ -118,10 +118,13 @@ including the project root. You almost never need a `**/` prefix.
 > e.g. `.git`, `.venv`) are already skipped unless `include_hidden` is `true`,
 > so they do not need to be listed in `exclude_patterns`.
 
-**Regex Patterns (opt-in):**
+**Regex Patterns (opt-in, config file only):**
 - `.*\.test\.(js|ts)$` - Match `.test.js` and `.test.ts` files
 - `.*\.config\..*` - Match files with `.config.` in the name
 - `file[0-9]+\.py` - Match `file0.py`, `file1.py`, etc.
+
+Use the explicit `{"pattern": ..., "type": "regex"}` format in the config file
+to add these. `--include`/`--exclude` on the command line are glob-only.
 
 **Pattern Evaluation Order (per path):**
 1. Check if path is hidden (if `include_hidden=false`) → EXCLUDE
@@ -160,8 +163,7 @@ Invoke as `python -m llm_context ...` (or `llm-context ...` after `pip install -
 usage: llm-context [-h] [--structure] [--code] [-o OUTPUT]
                    [-c CONFIG]
                    [--save-config SAVE_CONFIG]
-                   [--include PATTERN] [--include-regex PATTERN]
-                   [--exclude PATTERN] [--exclude-regex PATTERN]
+                   [--include PATTERN] [--exclude PATTERN]
                    [--max-size MAX_SIZE] [--max-depth MAX_DEPTH]
                    [--include-hidden]
                    [-v]
@@ -182,12 +184,10 @@ Configuration:
 File Filtering (Pattern-Based):
   --include PATTERN           Include files matching glob pattern (repeatable)
                               Example: --include '*.py'
-  --include-regex PATTERN     Include files matching regex pattern (repeatable)
-                              Example: --include-regex '.*\.test\.py$'
+                              For regex, use the config file's explicit format instead.
   --exclude PATTERN           Exclude files matching glob pattern (repeatable)
-                              Example: --exclude '__pycache__'
-  --exclude-regex PATTERN     Exclude files matching regex pattern (repeatable)
-                              Example: --exclude-regex '.*\.min\.js$'
+                              Example: --exclude 'fixtures'
+                              For regex, use the config file's explicit format instead.
   --max-size MB               Maximum file size in MB
   --max-depth N               Maximum directory depth
   --include-hidden            Include hidden files (starting with '.')
@@ -237,14 +237,12 @@ python -m llm_context --include "*.py" --include "*.md" my_project/
 # Include only Python files, exclude tests
 python -m llm_context --include "*.py" --exclude "*test*.py" --code src/
 
-# Combine glob and regex patterns
-python -m llm_context --include "*.js" --exclude-regex ".*\.min\.js$" frontend/
-
 # Complex filtering with multiple patterns
+# (__pycache__ and .pytest_cache don't need --exclude -- they're already
+# built-in default excludes; only list project-specific extras here)
 python -m llm_context \
   --include "*.py" --include "*.pyx" \
-  --exclude "__pycache__" --exclude ".pytest_cache" \
-  --exclude-regex ".*_pb2\.py$" \
+  --exclude "fixtures" --exclude "*.generated.py" \
   src/
 
 # Structure with depth limit
@@ -262,20 +260,6 @@ python -m llm_context --config my-config.json src/
 
 # Override config settings with additional patterns
 python -m llm_context --config base.json --include "*.pyx" --verbose src/
-```
-
-### v1 config files
-
-Old configs that use `file_extensions` / `ignore_patterns` are converted
-automatically on load (with a warning). Update them to `include_patterns` /
-`exclude_patterns` with bare glob patterns:
-
-```json
-{ "file_extensions": [".py", ".js"], "ignore_patterns": ["__pycache__"] }
-```
-becomes
-```json
-{ "include_patterns": ["*.py", "*.js"], "exclude_patterns": ["__pycache__"] }
 ```
 
 ## Output Examples

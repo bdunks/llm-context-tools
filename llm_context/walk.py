@@ -171,7 +171,7 @@ def walk_project(
     Recursively walk a directory, yielding files and directories that match criteria.
 
     This unified function consolidates directory traversal logic using pattern-based
-    filtering (v2.0+).
+    filtering.
 
     Args:
         path: Path to walk (file or directory)
